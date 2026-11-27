@@ -1,0 +1,6 @@
+-- Flight performance analysis | Microsoft SQL Server
+USE [Depi_Flights];
+GO
+SELECT OBJECT_DEFINITION(OBJECT_ID('bi.vw_PowerBI_Flights')) AS FinalViewDefinition;
+SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA='bi' AND TABLE_NAME='vw_PowerBI_Flights';
+SELECT COUNT_BIG(*) AS EligibleNullArrivalDelay FROM bi.vw_PowerBI_Flights WHERE ARRIVAL_KPI_ELIGIBLE=1 AND ARRIVAL_DELAY IS NULL;

@@ -1,0 +1,9 @@
+Data/raw/
+Data/processed/
+Data/reference/
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+.env
+*.bak
+*.zip

@@ -1,0 +1,58 @@
+column,description
+YEAR,Flight year
+MONTH,Flight month
+DAY,Day of month
+DAY_OF_WEEK,Day of week (1 = Monday)
+AIRLINE,Airline IATA code
+FLIGHT_NUMBER,Flight number
+TAIL_NUMBER,Aircraft tail identifier
+ORIGIN_AIRPORT,Origin IATA code after mapping
+DESTINATION_AIRPORT,Destination IATA code after mapping
+SCHEDULED_DEPARTURE,Original scheduled departure HHMM
+DEPARTURE_TIME,Original actual departure HHMM
+DEPARTURE_DELAY,Departure delay in minutes; negative means early
+TAXI_OUT,Departure taxi time (minutes)
+WHEELS_OFF,Original wheels-off HHMM
+SCHEDULED_TIME,Scheduled elapsed time (minutes)
+ELAPSED_TIME,Actual elapsed time (minutes)
+AIR_TIME,Time in air (minutes)
+DISTANCE,Route distance in miles
+WHEELS_ON,Original wheels-on HHMM
+TAXI_IN,Arrival taxi time (minutes)
+SCHEDULED_ARRIVAL,Original scheduled arrival HHMM
+ARRIVAL_TIME,Original actual arrival HHMM
+ARRIVAL_DELAY,Arrival delay in minutes; negative means early
+DIVERTED,Diversion flag (0/1)
+CANCELLED,Cancellation flag (0/1)
+CANCELLATION_REASON,Cancellation cause code; usually null otherwise
+AIR_SYSTEM_DELAY,Air system delay minutes when reported
+SECURITY_DELAY,Security delay minutes when reported
+AIRLINE_DELAY,Airline delay minutes when reported
+LATE_AIRCRAFT_DELAY,Late aircraft delay minutes when reported
+WEATHER_DELAY,Weather delay minutes when reported
+FLIGHT_STATUS,"Completed, Cancelled, or Diverted"
+ORIGIN_AIRPORT_RAW,Original origin airport identifier
+ORIGIN_AIRPORT_UNRESOLVED,Origin airport unmatched after mapping
+DESTINATION_AIRPORT_RAW,Original destination airport identifier
+DESTINATION_AIRPORT_UNRESOLVED,Destination airport unmatched after mapping
+AIRPORT_MAPPING_REVIEW,Provisional airport mapping needs historical verification
+AIRLINE_NAME,Airline name
+FLIGHT_DATE,Flight calendar date
+MONTH_NAME,Calendar month name
+IS_WEEKEND,Saturday or Sunday flag
+DEPARTURE_HOUR,Scheduled departure hour from earlier cleaning
+ARRIVAL_DELAY_15PLUS,Completed flight with arrival delay 15+ minutes
+DEPARTURE_DELAY_15PLUS,Non-cancelled flight with departure delay 15+ minutes
+EXTREME_DELAY_FLAG,Arrival or departure delay over 1440 minutes
+NEGATIVE_ARRIVAL_DELAY_FLAG,Recorded arrival delay is negative
+POTENTIAL_DUPLICATE_KEY,Flag for duplicated flight-identification key
+SCHEDULED_DEPARTURE_CLEAN,Scheduled departure HH:MM; 2400 becomes 00:00
+SCHEDULED_ARRIVAL_CLEAN,Scheduled arrival HH:MM; 2400 becomes 00:00
+DEPARTURE_TIME_CLEAN,"Actual departure HH:MM, if valid"
+ARRIVAL_TIME_CLEAN,"Actual arrival HH:MM, if valid"
+TIME_OF_DAY,"Night 00–05, Morning 06–11, Afternoon 12–17, Evening 18–23"
+ROUTE,Origin-Destination airport codes
+ARRIVAL_KPI_ELIGIBLE,1 for completed flights with an arrival delay value
+DEPARTURE_KPI_ELIGIBLE,1 for completed flights with a departure delay value
+ON_TIME,1 for eligible completed flights with arrival delay under 15 minutes
+DELAYED,1 for eligible completed flights with arrival delay at least 15 minutes

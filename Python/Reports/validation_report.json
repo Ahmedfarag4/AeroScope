@@ -1,0 +1,20 @@
+{
+  "total_flights": 5819079,
+  "completed_flights": 5714008,
+  "cancelled_flights": 89884,
+  "diverted_flights": 15187,
+  "arrival_kpi_denominator": 5714008,
+  "arrival_delayed_15min": 1063439,
+  "arrival_on_time": 4650569,
+  "arrival_delay_rate_pct": 18.61,
+  "cancellation_rate_pct": 1.54,
+  "unmatched_airline_rows": 0,
+  "unmatched_airport_rows": 0,
+  "provisional_airport_mapping_rows": 28,
+  "invalid_nonempty_hhmm": {
+    "SCHEDULED_DEPARTURE": 0,
+    "SCHEDULED_ARRIVAL": 0,
+    "DEPARTURE_TIME": 0,
+    "ARRIVAL_TIME": 0
+  }
+}

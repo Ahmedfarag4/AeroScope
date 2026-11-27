@@ -1,0 +1,16 @@
+Test	Result
+Reference Rows	322
+Unique Airport Codes	322
+Invalid Coordinates	3
+Unmatched Airport Codes	0
+Origin Airports	322
+Destination Airports	322
+Origin Missing Coordinates	3
+Destination Missing Coordinates	3
+Total Flights	5819079
+Flights By Origin State	5819079
+Flights By Destination State	5819079
+Florida Origin Flights	449239
+New York Destination Flights	268222
+Origin Flights Missing GPS	4994
+Destination Flights Missing GPS	4998

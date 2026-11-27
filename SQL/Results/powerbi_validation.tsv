@@ -1,0 +1,25 @@
+Measure	Result
+Total Flights	5819079
+Eligible Arrival Flights	5714008
+On-Time Arrival Flights	4650569
+Delayed Arrival Flights	1063439
+On-Time Arrival Rate	0.8138891300117186
+Arrival Delay Rate	0.18611086998828144
+Cancelled Flights	89884
+Cancellation Rate	0.015446430612129514
+Diverted Flights	15187
+Diversion Rate	0.0026098631759424473
+Average Arrival Delay	4.407057357987598
+Departure Eligible Flights	5714008
+Airlines Count	14
+Routes Count	4698
+Origin Airports Count	322
+Destination Airports Count	322
+Average Departure Delay	9.29484190431655
+Departure Delay Rate	0.18383278427331567
+Arrival Delays 60+	325591
+Arrival Delays 120+	116256
+Unresolved Origin Flights	
+Unresolved Destination Flights	
+Total Measures	44
+Measures in _Measures	44

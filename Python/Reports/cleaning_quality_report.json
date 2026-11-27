@@ -1,0 +1,14 @@
+{
+  "source_rows": 5819079,
+  "export_rows": 5819079,
+  "completed": 5714008,
+  "cancelled": 89884,
+  "diverted": 15187,
+  "origin_airport_unresolved": 0,
+  "destination_airport_unresolved": 0,
+  "airport_mapping_used": true,
+  "provisional_mapping_rows": 28,
+  "missing_scheduled_time": 6,
+  "extreme_delay_rows": 33,
+  "potential_duplicate_key_rows": 2
+}
