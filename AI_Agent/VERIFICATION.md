@@ -15,7 +15,7 @@ Phase 1 end-to-end verification and the GitHub checkpoint were run on 2026-12-10
 
 ## Environment and data
 
-- Python 3.14.6, Microsoft ODBC Driver 18, and SQL Server Express on the local machine. Python reached the instance through local shared memory using Windows authentication.
+- Python 3.14.6, Microsoft ODBC Driver 18, and SQL Server Express on the local machine. The import used Windows authentication over shared memory. The final application checks used the separate database-scoped reader over the same local transport.
 - The Kaggle archive supplied the three raw CSVs. The project archive supplied the original analysis-ready export, the 14-airline and 322-airport lookup files, and the October airport mapping. ZIP checksums passed on the extracted inputs. The Phase 1 import consumed the original prepared export.
 - The initial import rolled back after SQL Server rejected a lookup constraint. The corrected import defined lookup codes as non-null at table creation and committed all rows and views in `Depi_Flights`. The original data-preparation notebooks and Power BI refresh were outside the executed verification.
 
@@ -91,3 +91,41 @@ The single post-fix run used live Groq `openai/gpt-oss-120b`, the standalone dat
 The corrected ascending route ranking was also verified in the running browser after restarting Streamlit. The three displayed routes had measured rates. The complete-run failures above are recorded as remaining model interpretation and SQL latency issues.
 
 On a separate diagnostic replay, four of the five failed cases matched, including the directional-route total and all three timed-out requests. Cancellation reason counts still failed because the model returned an invalid plan. The controlled SQL test passed for the same cancellation query. The full checkpoint score remains 28/33.
+
+
+## Final reliability verification
+
+The complete post-fix run matched **33/33 questions (100%)** with live Groq `openai/gpt-oss-120b` and the dedicated database-scoped `aeroscope_agent` reader. It used the same 33 prompts and reference answers as the GitHub checkpoint. There were no failed benchmark cases.
+
+| End-to-end response time | Seconds |
+| --- | ---: |
+| Median | 1.061 |
+| 95th percentile | 3.389 |
+| Maximum | 3.711 |
+
+These timings measure the provider and application query path. They exclude the deliberate delay between API requests for quota pacing.
+
+| Previously failed case | Result | Response time |
+| --- | --- | ---: |
+| How many directional routes were served? | Matched reference | 3.389 s |
+| Show monthly volume and arrival delay rates. | Matched reference | 1.477 s |
+| Which was the busiest month? | Matched reference | 1.530 s |
+| Compare AA and DL by on-time arrival rate. | Matched reference | 3.711 s |
+| List all cancellation reason counts. | Matched reference | 1.023 s |
+
+### Root causes and fixes
+
+- The directional-route count had returned a count within a route instead of the total number of distinct origin–destination pairs. The planner now gives clear route-count requests a narrower analytical tool description. Validation removes redundant route grouping for a distinct-route total while preserving filters and useful breakdowns such as per-airline counts.
+- Cancellation-reason requests had selected schema discovery or proposed an incompatible plan. Clear reason requests now get the cancellation report schema, and validation handles the report's implicit reason grouping. A rejected or invalid scoped call can be retried once. Explicit metadata requests still use the schema tool. Cancellation count queries only calculate the all-flights denominator when the selected rate requires it.
+- Query Store captured the monthly KPI and busiest-month queries spending nearly all 25 seconds in the Memory wait category. Their plans requested roughly 69,320 KiB despite using 1,680 KiB in controlled execution. The airline comparison requested 69,328 KiB and used 1,624 KiB. Its aborted execution was unavailable in Query Store, so the grant evidence establishes a similar risk without proving its exact timeout cause.
+- The compiler caps the memory grant for tightly bounded calendar and airline groupings. In actual execution plans for all three queries, the grant fell to 3,408 KiB, about 95% below the original grants, with the same KPI outputs. Normal analytical queries also skip the separate metadata discovery call. The SQL statement timeout remains 25 seconds. The approved views, bound parameters, and SQL role checks still govern execution. [SQL Server memory grant diagnostics](https://learn.microsoft.com/en-us/troubleshoot/sql/database-engine/performance/troubleshoot-memory-grant-issues)
+
+- During the supporting SQL checks, Query Store captured two route ranking queries spending 24.70–24.99 seconds waiting for memory. Both requested more than 70,000 KiB. With a capped row-mode plan, the controlled route queries requested 1,024–1,040 KiB and completed in 4.46–6.15 seconds under the observed local load. Cancellation reports now aggregate the all-flight denominator separately when needed. Delay reason reports reduce the flights to per-cause totals before expanding the five reasons. Independent SQL checks confirmed the affected rollups, including filtered denominators, delay counts and minutes, and ascending rankings.
+
+### Supporting checks
+
+- The 23 unit tests passed, including route-count grouping, cancellation tool selection and retry, parameter binding, and SQL Server 2017 hint compatibility.
+- Dedicated-reader SQL regressions checked the five earlier failures against the historical reference. The controlled route count, cancellation count, and delay reason ranking also passed against their historical references. Independent SQL confirmed route rankings, cancellation and delay denominators, and delay totals and averages. The forced-timeout and row-limit tests passed.
+- The live permission check confirmed the dedicated login can read the approved views and is denied base-table access and mutation. The original checkpoint also verified that the reader could not connect to another user database. The bilingual follow-up, clarification, and unsafe-request checks passed during the reliability work.
+
+The benchmark covers the defined 2015 historical question set on local SQL Server Express. Provider output, quota limits, and database contention can affect other requests. Live verification used SQL Server major version 17.

@@ -85,13 +85,13 @@ TEXT_FILTERS = {
 }
 REASONS = {
     "delay_reasons": (
-        "r.reason", "ARRIVAL_KPI_ELIGIBLE = 1 AND ARRIVAL_DELAY >= 15 AND r.minutes > 0",
+        "r.reason", LATE,
         {
-            "flights_with_reason": "COUNT_BIG(*)",
-            "reported_minutes": "SUM(CAST(r.minutes AS bigint))",
-            "avg_reported_minutes": "AVG(CAST(r.minutes AS decimal(19,6)))",
-            "reported_share_pct": pct("SUM(CAST(r.minutes AS bigint))", "SUM(SUM(CAST(r.minutes AS bigint))) OVER ()"),
-            "total_reported_minutes": "SUM(SUM(CAST(r.minutes AS bigint))) OVER ()",
+            "flights_with_reason": "r.flights",
+            "reported_minutes": "r.minutes",
+            "avg_reported_minutes": "r.average_minutes",
+            "reported_share_pct": pct("r.minutes", "SUM(r.minutes) OVER ()"),
+            "total_reported_minutes": "SUM(r.minutes) OVER ()",
         },
     ),
     "cancellation_reasons": (
@@ -111,6 +111,9 @@ CAUSES = {
     "Weather": "WEATHER_DELAY",
 }
 MOM = {"mom_arrival_delay_pp", "mom_flights_pct"}
+SMALL_GROUPS = {"airline", "airline_name", "month", "quarter", "season"}
+MEMORY_CAP = " OPTION (MAX_GRANT_PERCENT = 2)"
+ROW_MODE_HINT = " OPTION (MAX_GRANT_PERCENT = 2, USE HINT ('DISALLOW_BATCH_MODE'))"
 
 
 class InvalidPlan(ValueError):
@@ -130,6 +133,21 @@ def choices(values, allowed, max_items, label, minimum=0):
             or len(set(values)) != len(values)):
         raise InvalidPlan(f"Invalid {label}")
     return values
+
+
+def delay_reason_source(from_sql, where):
+    # Reduce the fact rows to one set of totals before unpacking the five reason columns.
+    totals, rows = [], []
+    for index, (reason, column) in enumerate(CAUSES.items()):
+        condition = f"{column} > 0"
+        totals.extend((
+            f"{count(condition)} AS flights_{index}",
+            f"SUM(CASE WHEN {condition} THEN CAST({column} AS bigint) END) AS minutes_{index}",
+            f"{avg(column, condition)} AS average_{index}",
+        ))
+        rows.append(f"('{reason}', s.flights_{index}, s.minutes_{index}, s.average_{index})")
+    return (f"FROM (SELECT {', '.join(totals)} {from_sql}{where}) AS s "
+            f"CROSS APPLY (VALUES {', '.join(rows)}) AS r(reason, flights, minutes, average_minutes)")
 
 
 def compile_query(plan, row_cap=100):
@@ -199,13 +217,14 @@ def compile_query(plan, row_cap=100):
     if report != "performance":
         expression, predicate, options = REASONS[report]
         grouping = {"reason": expression}
-        if report == "delay_reasons":
-            values = ", ".join(f"('{name}', {column})" for name, column in CAUSES.items())
-            from_sql += f" CROSS APPLY (VALUES {values}) AS r(reason, minutes)"
-        else:
-            from_sql = f"FROM (SELECT CANCELLATION_REASON, CANCELLED, COUNT_BIG(*) OVER () AS all_flights {from_sql}{where}) AS scoped"
-            where = ""
+        if report == "cancellation_reasons" and "reason_cancellation_pct" in metrics:
+            denominator = f"SELECT COUNT_BIG(*) AS all_flights {from_sql}{where}"
+            from_sql += f" CROSS JOIN ({denominator}) AS totals"
+            params *= 2  # The denominator's placeholders precede the outer WHERE.
         where += (" AND " if where else " WHERE ") + predicate
+        if report == "delay_reasons":
+            from_sql = delay_reason_source(from_sql, where)
+            where = " WHERE r.flights > 0"
     else:
         options = METRICS
 
@@ -217,7 +236,7 @@ def compile_query(plan, row_cap=100):
     order = ", ".join([f"[{sort}] {direction.upper()}", *(f"[{key}]" for key in grouping if key != sort)])
     columns = [f"{expr} AS [{name}]" for name, expr in grouping.items()]
     columns += [f"{options[name]} AS [{name}]" for name in metrics if name not in mom]
-    group_sql = " GROUP BY " + ", ".join(grouping.values()) if grouping else ""
+    group_sql = " GROUP BY " + ", ".join(grouping.values()) if grouping and report != "delay_reasons" else ""
     prefix = ""
     projection = ", ".join(columns)
     source = f"{from_sql}{where}{group_sql}"
@@ -242,4 +261,11 @@ def compile_query(plan, row_cap=100):
         order = f"CASE WHEN [{sort}] IS NULL THEN 1 ELSE 0 END, {order}"
 
     sql = f"{prefix}SELECT TOP ({limit + 1}) {projection} {source} ORDER BY {order}"
+    if report == "cancellation_reasons" or dimensions == ["route"] or (metrics == ["routes"] and not dimensions):
+        # These rollups use less execution memory in row mode on the imported SQL Express dataset.
+        sql += ROW_MODE_HINT
+    elif report == "delay_reasons" or (dimensions and set(dimensions) <= SMALL_GROUPS):
+        # These dimensions have few groups. Avoid the oversized batch-mode reservation
+        # observed on SQL Express while keeping broader rollups on the optimizer's defaults.
+        sql += MEMORY_CAP
     return Query(sql, tuple(params), limit)

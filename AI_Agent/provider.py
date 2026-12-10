@@ -11,6 +11,10 @@ class ProviderError(RuntimeError):
     pass
 
 
+class ToolCallRejected(ProviderError):
+    pass
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -47,7 +51,17 @@ class ChatProvider:
         except HTTPError as error:
             event(logging.WARNING, "provider_http_failure", status=error.code)
             status = error.code
-            error.close()
+            if status == 400:
+                try:
+                    code = json.loads(error.read(16_384))["error"]["code"]
+                except (OSError, ValueError, KeyError, TypeError):
+                    code = None
+                finally:
+                    error.close()
+                if code == "tool_use_failed":
+                    raise ToolCallRejected("The provider rejected the model's tool call.") from None
+            else:
+                error.close()
             if status == 401:
                 raise ProviderError("The language-model provider rejected the API key. Check the local provider settings.") from None
             if status == 403:

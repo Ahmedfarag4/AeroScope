@@ -9,12 +9,12 @@ from unittest.mock import patch
 import pyodbc
 
 from AI_Agent.agent import Agent
-from AI_Agent.analytics import Query
+from AI_Agent.analytics import Query, ROW_MODE_HINT
 from AI_Agent.config import ROOT, connection_string, load_settings, number
 from AI_Agent.database import Database, DatabaseError
 from AI_Agent.provider import ChatProvider
 from AI_Agent.setup_db import admin_connection
-from AI_Agent.tests.questions import cases
+from AI_Agent.tests.questions import cases, reference
 from AI_Agent.tests.test_agent import reply
 
 load_settings()
@@ -100,6 +100,34 @@ class LiveDatabaseTests(unittest.TestCase):
                 self.assertEqual(answer.status, "ok", answer.text)
                 compare_rows(self, answer.result.rows, expected)
 
+    def test_route_and_cancellation_reason_repair_matches_historical_reference(self):
+        plans = {
+            "How many directional routes were served?": {"metrics": ["routes"], "group_by": ["route"], "limit": 1},
+            "List all cancellation reason counts.": {"metrics": ["cancelled"], "group_by": ["reason"]},
+        }
+        for question, _, expected in cases():
+            if question not in plans:
+                continue
+            with self.subTest(question=question):
+                answer = Agent(FixtureProvider(plans[question]), self.database).ask(question)
+                self.assertEqual(answer.status, "ok", answer.text)
+                compare_rows(self, answer.result.rows, expected)
+
+    def test_small_group_timeout_regressions_match_historical_reference(self):
+        formerly_timed_out = {
+            "Show monthly volume and arrival delay rates.",
+            "Which was the busiest month?",
+            "Compare AA and DL by on-time arrival rate.",
+        }
+        selected = [case for case in cases() if case[0] in formerly_timed_out]
+        self.assertEqual(len(selected), len(formerly_timed_out))
+        for question, plan, expected in selected:
+            with self.subTest(question=question):
+                answer = Agent(FixtureProvider(plan), self.database).ask(question)
+                self.assertEqual(answer.status, "ok", answer.text)
+                self.assertIn("OPTION (MAX_GRANT_PERCENT = 2)", answer.query.sql)
+                compare_rows(self, answer.result.rows, expected)
+
     def test_real_connection_failure_produces_no_answer(self):
         with patch.dict(os.environ, {
             "AEROSCOPE_DB_SERVER": r"lpc:.\AeroScopeMissingTestInstance",
@@ -175,9 +203,35 @@ class LiveDatabaseTests(unittest.TestCase):
             with self.subTest(plan=plan):
                 result = Agent(FixtureProvider(plan), self.database).ask("Run the analysis")
                 self.assertEqual(result.status, "ok", result.text)
+                if "FROM bi.vw_PowerBI_Flights" in sql:
+                    sql += ROW_MODE_HINT
                 expected = self.database.execute(Query(sql, (), 100)).rows
                 compare_rows(self, result.result.rows, expected if "mom_flights_pct" not in plan["metrics"]
                              else [(month, str(value) if value is not None else None) for month, value in expected])
+
+    def test_delay_reason_rollup_preserves_counts_minutes_and_averages(self):
+        baseline = sorted(reference("delay_reason_sql_results"), key=lambda row: row["Reason"])
+        total = sum(Decimal(row["Reported Reason Minutes"]) for row in baseline)
+        expected = [(row["Reason"], row["Flights With Reported Reason"], row["Reported Reason Minutes"],
+                     row["Average Reported Reason Minutes"],
+                     100 * Decimal(row["Reported Reason Minutes"]) / total, str(total)) for row in baseline]
+        plan = {"report": "delay_reasons", "metrics": ["flights_with_reason", "reported_minutes",
+                "avg_reported_minutes", "reported_share_pct", "total_reported_minutes"]}
+        answer = Agent(FixtureProvider(plan), self.database).ask("Run the analysis")
+        self.assertEqual(answer.status, "ok", answer.text)
+        compare_rows(self, answer.result.rows, expected)
+
+    def test_filtered_cancellation_rate_uses_scoped_denominator(self):
+        february = reference("monthly_sql_results")[1]
+        plan = {"report": "cancellation_reasons", "metrics": ["cancelled", "reason_cancellation_pct",
+                "reason_share_pct"], "filters": {"month": [2]}}
+        answer = Agent(FixtureProvider(plan), self.database).ask("Run the analysis")
+        self.assertEqual(answer.status, "ok", answer.text)
+        rows = answer.result.rows
+        self.assertEqual(sum(row[1] for row in rows), int(february["Cancelled Flights"]))
+        for _, cancelled, rate, share in rows:
+            self.assertAlmostEqual(rate, 100 * Decimal(cancelled) / Decimal(february["Total Flights"]), places=5)
+            self.assertAlmostEqual(share, 100 * Decimal(cancelled) / Decimal(february["Cancelled Flights"]), places=5)
 
     def test_streamlit_chat_english_to_arabic(self):
         from streamlit.testing.v1 import AppTest

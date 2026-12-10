@@ -5,8 +5,8 @@ from unittest.mock import Mock
 
 from AI_Agent.agent import Agent, TOOLS
 from AI_Agent.analytics import InvalidPlan, compile_query
-from AI_Agent.database import DatabaseError, Result
-from AI_Agent.provider import ProviderError
+from AI_Agent.database import DatabaseError, Result, sql_for_server
+from AI_Agent.provider import ProviderError, ToolCallRejected
 from AI_Agent.tests.questions import cases
 
 
@@ -35,6 +35,22 @@ class PlanTests(unittest.TestCase):
         self.assertIn("ORIGIN_AIRPORT IN (?, ?)", query.sql)
         self.assertNotIn("JFK", query.sql)
         self.assertEqual(query.params, ("JFK", "LAX"))
+
+    def test_route_hint_uses_the_compatible_form_for_sql_server_2017(self):
+        query = compile_query({"metrics": ["routes"]})
+        self.assertIn("DISALLOW_BATCH_MODE", query.sql)
+        self.assertEqual(sql_for_server(query.sql, 17), query.sql)
+        legacy_sql = sql_for_server(query.sql, 14)
+        self.assertNotIn("DISALLOW_BATCH_MODE", legacy_sql)
+        self.assertTrue(legacy_sql.endswith("OPTION (MAX_GRANT_PERCENT = 2)"))
+
+    def test_cancellation_rate_binds_filters_for_both_scopes(self):
+        query = compile_query({"report": "cancellation_reasons",
+                               "metrics": ["reason_cancellation_pct"], "filters": {"month": [2]}})
+        self.assertEqual(query.params, (2, 2))
+        self.assertIn("CROSS JOIN (SELECT COUNT_BIG(*) AS all_flights", query.sql)
+        self.assertEqual(query.sql.count("MONTH(FLIGHT_DATE) IN (?)"), 2)
+        self.assertNotIn("COUNT_BIG(*) OVER ()", query.sql)
 
     def test_rejects_out_of_scope_plan_shapes(self):
         for extras in (
@@ -112,11 +128,12 @@ class AgentTests(unittest.TestCase):
 
     def test_connection_failure_has_no_numeric_answer(self):
         self.provider.complete.return_value = reply("query_flights", metrics=["flights"])
-        self.database.discover.side_effect = DatabaseError("SQL Server is unreachable.")
+        self.database.execute.side_effect = DatabaseError("SQL Server is unreachable.")
         answer = self.agent.ask("How many flights?")
         self.assertEqual(answer.status, "error")
         self.assertIsNone(answer.result)
-        self.database.execute.assert_not_called()
+        self.database.execute.assert_called_once()
+        self.database.discover.assert_not_called()
 
     def test_provider_failure_has_no_numeric_answer(self):
         self.provider.complete.side_effect = ProviderError("Unavailable")
@@ -127,6 +144,52 @@ class AgentTests(unittest.TestCase):
         self.provider.complete.return_value = reply("query_flights", metrics=["flights"], group_by=["route"])
         self.database.execute.return_value = Result(("route", "flights"), (), False)
         self.assertIn("no matching rows", self.agent.ask("Routes?").text)
+
+    def test_distinct_route_total_discards_only_the_redundant_grouping(self):
+        self.database.execute.return_value = Result(("routes",), ((4698,),), False)
+        self.provider.complete.return_value = reply(
+            "query_flights", metrics=["routes"], group_by=["route"], sort="route",
+            filters={"month": [2]}, limit=1,
+        )
+        answer = self.agent.ask("What is the number of distinct directional routes in February?")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertNotIn("GROUP BY", answer.query.sql)
+        self.assertIn("COUNT_BIG(DISTINCT ROUTE)", answer.query.sql)
+        self.assertEqual(answer.query.params, (2,))
+        self.assertEqual(answer.result.rows, ((4698,),))
+
+    def test_distinct_route_count_preserves_requested_airline_breakdown(self):
+        self.provider.complete.return_value = reply("query_flights", group_by=["airline"])
+        answer = self.agent.ask("How many routes were served by each airline?")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertIn("GROUP BY AIRLINE", answer.query.sql)
+        self.assertIn("COUNT_BIG(DISTINCT ROUTE)", answer.query.sql)
+
+    def test_cancellation_reason_query_repairs_schema_tool_and_preserves_scope(self):
+        self.provider.complete.side_effect = [
+            reply("discover_schema"),
+            reply("query_flights", metrics=["cancelled"], group_by=["reason"], filters={"airline": ["AA"]}),
+        ]
+        self.database.execute.return_value = Result(("reason", "cancelled"), (("A", 15),), False)
+        answer = self.agent.ask("Show cancellation reason counts for American Airlines.")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(self.provider.complete.call_count, 2)
+        scoped_tools = self.provider.complete.call_args.args[1]
+        self.assertNotIn("discover_schema", [tool["function"]["name"] for tool in scoped_tools])
+        self.assertEqual(answer.plan["report"], "cancellation_reasons")
+        self.assertEqual(answer.query.params, ("AA",))
+        self.assertIn("CANCELLED = 1", answer.query.sql)
+        self.assertNotIn("OVER ()", answer.query.sql)
+        self.database.discover.assert_not_called()
+        self.database.execute.assert_called_once()
+
+    def test_rejected_cancellation_tool_can_retry_once_without_widening_scope(self):
+        self.provider.complete.side_effect = [ToolCallRejected("Rejected"), reply("query_flights",
+            report="performance", metrics=["cancelled"])]
+        answer = self.agent.ask("ما أعداد الرحلات حسب أسباب الإلغاء؟")
+        self.assertEqual(answer.status, "invalid")
+        self.assertEqual(self.provider.complete.call_count, 2)
+        self.database.execute.assert_not_called()
 
     def test_schema_discovery(self):
         self.provider.complete.return_value = reply("discover_schema")

@@ -1,3 +1,4 @@
+from io import BytesIO
 import json
 import os
 import unittest
@@ -5,7 +6,7 @@ from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
 
 from AI_Agent.agent import TOOLS
-from AI_Agent.provider import ChatProvider, ProviderError
+from AI_Agent.provider import ChatProvider, ProviderError, ToolCallRejected
 
 
 @patch.dict(os.environ, {"AEROSCOPE_LLM_BASE_URL": "http://127.0.0.1:6789/v1",
@@ -32,4 +33,12 @@ class ProviderTests(unittest.TestCase):
         client.opener = MagicMock()
         client.opener.open.side_effect = HTTPError(client.url, 401, "private upstream error", {}, None)
         with self.assertRaisesRegex(ProviderError, "rejected the API key"):
+            client.complete([], TOOLS)
+
+    def test_native_validation_error_is_reported_without_echoing_arguments(self):
+        client = ChatProvider()
+        client.opener = MagicMock()
+        payload = b'{"error":{"code":"tool_use_failed","failed_generation":"discarded"}}'
+        client.opener.open.side_effect = HTTPError(client.url, 400, "Bad Request", {}, BytesIO(payload))
+        with self.assertRaisesRegex(ToolCallRejected, "^The provider rejected the model's tool call[.]$"):
             client.complete([], TOOLS)

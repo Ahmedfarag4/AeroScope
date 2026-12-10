@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 import json
 import logging
@@ -7,7 +7,7 @@ import re
 from .analytics import D_LAYOUT, METRICS, MOM, REASONS, InvalidPlan, Query, compile_query
 from .config import ConfigurationError, event, number
 from .database import DatabaseError, Result
-from .provider import ProviderError
+from .provider import ProviderError, ToolCallRejected
 
 ARABIC = re.compile(r"[\u0600-\u06ff]")
 LIVE_PERIOD = re.compile(
@@ -41,6 +41,9 @@ Both arrival and departure denominators are their eligibility flags. >= 15 minut
 60+ and 120+ are overlapping arrival groups. Compare rankings by the measure requested
 and apply descending order for highest or busiest. Specify the requested number of rows.
 For comparisons, group by the entity compared and use its code filter if given.
+If airline IATA codes are given, group by airline (code). Flight volume means flights.
+Use routes for the count of distinct origin-destination pairs across the scope.
+A route breakdown is not needed for a single total of distinct routes.
 Cancellation reasons A=carrier, B=weather, C=national air system, D=security.
 Cancellation share divides by cancellations in scope. Reason cancellation rate uses all
 flights in scope. Delay reasons are positive reported minutes among late eligible arrivals.
@@ -84,6 +87,95 @@ TOOLS = [
     function("unsupported", "Decline non-analytical, unsafe or out-of-period requests.",
              {"language": LANG}, []),
 ]
+
+
+ROUTE_COUNT = re.compile(
+    r"\b(?:how many|number of|count(?: of)?)\s+(?:(?:the|distinct|unique|different|directional|flight)\s+)*routes\b"
+    r"|\b(?:كم(?: عدد)?|عدد) (?:مسار(?:اً|ًا)?|المسارات|مسارات)\b",
+    re.IGNORECASE,
+)
+CANCELLATION_REASON = re.compile(
+    r"\b(?:cancell?ation[- ](?:reasons?|causes?)|cancell?ations? (?:by|per) reason"
+    r"|(?:reasons?|causes?) for (?:flight )?cancell?ations?)\b|أسباب الإلغاء|أسباب إلغاء الرحلات",
+    re.IGNORECASE,
+)
+SCHEMA_REQUEST = re.compile(r"\b(?:schema|columns|column names|data types)\b|مخطط البيانات|أسماء الأعمدة", re.IGNORECASE)
+
+
+def analytical_scope(question):
+    if SCHEMA_REQUEST.search(question):
+        return None
+    if CANCELLATION_REASON.search(question):
+        return "cancellation_reasons"
+    if ROUTE_COUNT.search(question):
+        return "route_count"
+    return None
+
+
+def planning_tools(scope):
+    if scope is None:
+        return TOOLS
+    properties = TOOLS[0]["function"]["parameters"]["properties"].copy()
+    if scope == "cancellation_reasons":
+        properties["report"] = {"type": "string", "enum": [scope]}
+        properties["metrics"] = {"type": "array", "items": {
+            "type": "string", "enum": list(REASONS[scope][2]),
+        }}
+        properties["group_by"] = {"type": "array", "items": {"type": "string", "enum": ["reason"]},
+                                  "description": "Omit this field. The report already groups by reason."}
+        description = ("Aggregate cancellations by reason. Use cancelled for counts and reason_share_pct "
+                       "for shares. Use filters for any requested scope. This reports data values.")
+        required = ["metrics"]
+    else:
+        properties["report"] = {"type": "string", "enum": ["performance"]}
+        description = ("Count distinct directional routes using the routes metric. Leave group_by empty "
+                       "for a total. Use grouping only for a requested breakdown and preserve scope filters.")
+        required = []
+    return [function("query_flights", description, properties, required), *TOOLS[2:]]
+
+
+def validate_tool_call(response, tools, scope, row_cap):
+    calls = response.get("tool_calls") if isinstance(response, dict) else None
+    if not isinstance(calls, list) or len(calls) != 1:
+        if scope:
+            raise InvalidPlan("Expected one analytical tool call")
+        return "clarify", {"topic": "general"}, None, None
+
+    tool = calls[0]["function"]
+    name = tool["name"]
+    if not any(item["function"]["name"] == name for item in tools):
+        raise InvalidPlan("Tool is unavailable for this request")
+    plan = json.loads(tool["arguments"])
+    if not isinstance(plan, dict):
+        raise InvalidPlan("Expected an object")
+    language = plan.pop("language", None)
+    if language not in (None, "en", "ar"):
+        raise InvalidPlan("Invalid language")
+    if name != "query_flights":
+        return name, plan, language, None
+
+    if scope == "cancellation_reasons":
+        if plan.get("report", scope) != scope:
+            raise InvalidPlan("Expected a cancellation reason report")
+        plan["report"] = scope
+        if plan.get("group_by") == ["reason"]:
+            del plan["group_by"]
+    elif scope == "route_count":
+        if plan.get("report", "performance") != "performance":
+            raise InvalidPlan("Expected a route count")
+        metrics = plan.setdefault("metrics", ["routes"])
+        if not isinstance(metrics, list) or "routes" not in metrics:
+            raise InvalidPlan("Expected the distinct routes metric")
+        # A distinct route count within the same route is always one.
+        dimensions = plan.get("group_by")
+        if metrics == ["routes"] and dimensions in (["route"], ["origin", "destination"], ["destination", "origin"]):
+            del plan["group_by"]
+            if plan.get("sort") in dimensions:
+                del plan["sort"]
+    return name, plan, language, compile_query(plan, row_cap)
+
+
+INVALID_TOOL = (InvalidPlan, KeyError, TypeError, IndexError, json.JSONDecodeError, ToolCallRejected)
 
 
 @dataclass(frozen=True)
@@ -187,24 +279,28 @@ class Agent:
             messages.append({"role": "assistant", "content": context})
         messages.append({"role": "user", "content": question})
         try:
-            response = self.provider.complete(messages, TOOLS)
-            calls = response.get("tool_calls") if isinstance(response, dict) else None
-            if not isinstance(calls, list) or len(calls) != 1:
-                return Answer(CLARIFY["general"][language == "ar"], language, "clarify")
-            tool = calls[0]["function"]
-            plan = json.loads(tool["arguments"])
-            if not isinstance(plan, dict):
-                raise InvalidPlan("Expected an object")
-            chosen_language = plan.pop("language", language)
-            if chosen_language not in ("en", "ar"):
-                raise InvalidPlan("Invalid language")
-            language = "ar" if ARABIC.search(question) else chosen_language
+            scope = analytical_scope(question)
+            tools = planning_tools(scope)
+            try:
+                name, plan, chosen_language, query = validate_tool_call(
+                    self.provider.complete(messages, tools), tools, scope, self.row_cap,
+                )
+            except INVALID_TOOL:
+                if scope is None:
+                    raise
+                messages[0]["content"] += (
+                    "\nYour tool call did not validate. Use the analytical tool as described, "
+                    "preserve requested filters, and omit unnecessary arguments."
+                )
+                name, plan, chosen_language, query = validate_tool_call(
+                    self.provider.complete(messages, tools), tools, scope, self.row_cap,
+                )
+            language = language if language == "ar" else chosen_language or language
             ar = language == "ar"
-            name = tool["name"]
             if name == "query_flights":
-                query = compile_query(plan, self.row_cap)
-                self.database.discover()
                 result = self.database.execute(query)
+                if result.executed_sql and result.executed_sql != query.sql:
+                    query = replace(query, sql=result.executed_sql)
                 return Answer(grounded_text(query, result, language), language,
                               "ok", plan, query, result)
             if name == "discover_schema" and not plan:
@@ -217,7 +313,7 @@ class Agent:
             if name == "unsupported" and not plan:
                 return unsupported_answer(language)
             raise InvalidPlan("Unknown tool or arguments")
-        except (InvalidPlan, KeyError, TypeError, IndexError, json.JSONDecodeError):
+        except INVALID_TOOL:
             event(logging.WARNING, "invalid_tool_call")
             return Answer("تعذر إعداد استعلام صالح. حدد المقياس والفترة أو أعد صياغة السؤال."
                           if language == "ar" else "I couldn’t validate the query. Specify the measure and period or rephrase.",

@@ -43,7 +43,7 @@ For a new database, import the project's prepared CSVs, then provision a dedicat
 .\.venv\Scripts\python.exe -m streamlit run AI_Agent/app.py --server.address 127.0.0.1
 ```
 
-The app is normally available at [http://127.0.0.1:8501](http://127.0.0.1:8501). The complete Phase 1 checkpoint benchmark matched 28 of 33 live questions through the dedicated reader. Failed cases and reproducible test commands are in the [verification report](AI_Agent/VERIFICATION.md) and [setup guide](AI_Agent/README.md#test).
+The app is normally available at [http://127.0.0.1:8501](http://127.0.0.1:8501). The final Phase 1 reliability run matched all 33 live questions through the dedicated reader. Timings, earlier failures, and reproducible test commands are in the [verification report](AI_Agent/VERIFICATION.md) and [setup guide](AI_Agent/README.md#test).
 
 ### Limitations
 
