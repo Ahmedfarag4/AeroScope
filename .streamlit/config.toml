@@ -1,0 +1,14 @@
+[browser]
+gatherUsageStats = false
+
+[theme.light]
+primaryColor = "#2563EB"
+backgroundColor = "#F4FAFF"
+secondaryBackgroundColor = "#E3EFF7"
+textColor = "#0C263D"
+
+[theme.dark]
+primaryColor = "#25BCE8"
+backgroundColor = "#06182A"
+secondaryBackgroundColor = "#0C263D"
+textColor = "#F4FAFF"
