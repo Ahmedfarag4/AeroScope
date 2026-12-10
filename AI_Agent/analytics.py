@@ -75,6 +75,18 @@ D_LAYOUT = {
     "origin_state": "o.STATE",
     "destination_state": "d.STATE",
 }
+DELAY_BINS = {
+    "arrival_delay_bin": ("CAST(FLOOR(ARRIVAL_DELAY / 15.0) * 15 AS int)", f"{ARR} AND ARRIVAL_DELAY IS NOT NULL"),
+    "departure_delay_bin": ("CAST(FLOOR(DEPARTURE_DELAY / 15.0) * 15 AS int)", f"{DEP} AND DEPARTURE_DELAY IS NOT NULL"),
+}
+D_LAYOUT.update({name: expression for name, (expression, _) in DELAY_BINS.items()})
+DELAY_STATS = {
+    "arrival_delay_statistics": ("ARRIVAL_DELAY", ARR),
+    "departure_delay_statistics": ("DEPARTURE_DELAY", DEP),
+}
+DELAY_PERCENTILES = {f"delay_p{value}_minutes": value for value in (10, 25, 50, 75, 90, 95, 99)}
+DELAY_STAT_METRICS = {"delay_sample", "delay_min_minutes", "delay_max_minutes", "delay_mean_minutes",
+                      "delay_stddev_minutes", *DELAY_PERCENTILES}
 TEXT_FILTERS = {
     "airline": r"[A-Z0-9]{2}",
     "origin": r"[A-Z0-9]{3,6}",
@@ -150,16 +162,53 @@ def delay_reason_source(from_sql, where):
             f"CROSS APPLY (VALUES {', '.join(rows)}) AS r(reason, flights, minutes, average_minutes)")
 
 
+def delay_statistics(report, metrics, from_sql, where, params, limit):
+    column, eligible = DELAY_STATS[report]
+    predicate = (" AND " if where else " WHERE ") + f"{eligible} AND {column} IS NOT NULL"
+    # Rank the frequency table instead of sorting individual flights.
+    prefix = (
+        f"WITH frequency AS (SELECT {column} AS minutes, COUNT_BIG(*) AS frequency "
+        f"{from_sql}{where}{predicate} GROUP BY {column}), "
+        "positions AS (SELECT minutes, frequency, SUM(frequency) OVER () AS n, "
+        "SUM(frequency) OVER (ORDER BY minutes ROWS UNBOUNDED PRECEDING) AS last_rank FROM frequency) "
+    )
+    total = "SUM(CAST(minutes AS float) * frequency)"
+    squared = "SUM(CAST(minutes AS float) * minutes * frequency)"
+    variance = f"({squared} - {total} * {total} / NULLIF(MAX(n), 0)) / NULLIF(MAX(n) - 1, 0)"
+    options = {
+        "delay_sample": "COALESCE(MAX(n), 0)",
+        "delay_min_minutes": "MIN(minutes)",
+        "delay_max_minutes": "MAX(minutes)",
+        "delay_mean_minutes": f"CAST({total} / NULLIF(MAX(n), 0) AS decimal(19,6))",
+        "delay_stddev_minutes": f"CAST(SQRT(CASE WHEN {variance} < 0 THEN 0 ELSE {variance} END) AS decimal(19,6))",
+    }
+    for name in DELAY_PERCENTILES.keys() & set(metrics):
+        quantile = DELAY_PERCENTILES[name]
+        rank = f"(1 + (n - 1) * 0.{quantile})"
+        fraction = f"(MAX({rank}) - FLOOR(MAX({rank})))"
+        lower = f"MAX(CASE WHEN FLOOR({rank}) BETWEEN last_rank - frequency + 1 AND last_rank THEN minutes END)"
+        upper = f"MAX(CASE WHEN CEILING({rank}) BETWEEN last_rank - frequency + 1 AND last_rank THEN minutes END)"
+        options[name] = f"CAST({lower} + ({upper} - {lower}) * {fraction} AS decimal(19,6))"
+    projection = ", ".join(f"{options[name]} AS [{name}]" for name in metrics)
+    return Query(f"{prefix}SELECT {projection} FROM positions{MEMORY_CAP}", tuple(params), limit)
+
+
 def compile_query(plan, row_cap=100):
     keys = {"report", "metrics", "group_by", "filters", "sort", "direction", "limit"}
     if not isinstance(plan, dict) or plan.keys() - keys:
         raise InvalidPlan("Unknown query fields")
     report = plan.get("report", "performance")
-    if not isinstance(report, str) or report not in {"performance", *REASONS}:
+    if not isinstance(report, str) or report not in {"performance", *REASONS, *DELAY_STATS}:
         raise InvalidPlan("Unknown report")
-    options = METRICS.keys() | MOM if report == "performance" else REASONS[report][2]
+    if report == "performance":
+        options = METRICS.keys() | MOM
+    else:
+        options = DELAY_STAT_METRICS if report in DELAY_STATS else REASONS[report][2]
     metrics = choices(plan.get("metrics"), options, 12, "metrics", minimum=1)
     dimensions = choices(plan.get("group_by", []), D_LAYOUT, 2, "dimensions")
+    delay_bins = DELAY_BINS.keys() & set(dimensions)
+    if delay_bins and (len(dimensions) != 1 or metrics != ["flights"]):
+        raise InvalidPlan("A delay histogram requires one delay bin dimension and the flights count")
     mom = MOM.intersection(metrics)
     if mom and dimensions != ["month"]:
         raise InvalidPlan("Month-over-month measures require grouping by month only")
@@ -170,6 +219,8 @@ def compile_query(plan, row_cap=100):
     if not isinstance(filters, dict) or filters.keys() - {*TEXT_FILTERS, "month", "date_from", "date_to"}:
         raise InvalidPlan("Unknown filter")
     predicates, params = [], []
+    if delay_bins:
+        predicates.append(DELAY_BINS[dimensions[0]][1])
     for key, pattern in TEXT_FILTERS.items():
         if key not in filters:
             continue
@@ -212,6 +263,10 @@ def compile_query(plan, row_cap=100):
         if name in dimensions or name in filters:
             from_sql += f" LEFT JOIN {AIRPORTS} AS {alias} ON {alias}.IATA_CODE = {airport}"
     where = " WHERE " + " AND ".join(predicates) if predicates else ""
+    if report in DELAY_STATS:
+        if plan.get("sort", metrics[0]) not in metrics or plan.get("direction", "asc") not in ("asc", "desc"):
+            raise InvalidPlan("Invalid sort")
+        return delay_statistics(report, metrics, from_sql, where, params, limit)
 
     grouping = {name: D_LAYOUT[name] for name in dimensions}
     if report != "performance":
@@ -261,10 +316,12 @@ def compile_query(plan, row_cap=100):
         order = f"CASE WHEN [{sort}] IS NULL THEN 1 ELSE 0 END, {order}"
 
     sql = f"{prefix}SELECT TOP ({limit + 1}) {projection} {source} ORDER BY {order}"
-    if report == "cancellation_reasons" or dimensions == ["route"] or (metrics == ["routes"] and not dimensions):
+    bounded_airports = len(dimensions) == 1 and dimensions[0] in {"origin", "destination"} and dimensions[0] in filters
+    if (report == "cancellation_reasons" or dimensions == ["route"] or bounded_airports
+            or (metrics == ["routes"] and not dimensions)):
         # These rollups use less execution memory in row mode on the imported SQL Express dataset.
         sql += ROW_MODE_HINT
-    elif report == "delay_reasons" or (dimensions and set(dimensions) <= SMALL_GROUPS):
+    elif report == "delay_reasons" or delay_bins or (dimensions and set(dimensions) <= SMALL_GROUPS):
         # These dimensions have few groups. Avoid the oversized batch-mode reservation
         # observed on SQL Express while keeping broader rollups on the optimizer's defaults.
         sql += MEMORY_CAP
