@@ -1,20 +1,21 @@
 # AeroScope | Flight Delays and Cancellations Analysis
 
-DEPI Data Analysis Track — Round 5. Descriptive and diagnostic analysis of 2015 US domestic flights using Python, SQL Server and Power BI.
+## Project Overview
 
-![Executive overview](Power_BI/Screenshots/Dark/01_Executive_Overview.png)
+AeroScope is a DEPI Data Analysis Track Round 5 project that analyzes 2015 US domestic flights using Python, SQL Server, and Power BI. Explore the interactive report in Power BI Desktop or ask questions about the same historical data in the AeroScope AI chat.
 
-## AeroScope AI
+The dataset contains 5,819,079 flights. Among eligible completed flights, 18.61% arrived at least 15 minutes late. The overall cancellation rate was 1.54%. [KPI definitions](SQL/KPI_Definitions.md)
 
-AeroScope AI is a local Streamlit app for asking questions about 2015 US domestic flights in English or Arabic. Ask for executive KPIs, airline and airport comparisons, monthly trends, route rankings, or cancellation and delay reasons. Follow-up questions reuse the recent conversation. Each analytical answer includes its result table and inspectable SQL.
+## Project Architecture
 
-### Screenshots
-
-![Dark-theme executive overview showing 5,819,079 flights, an 18.61% arrival delay rate, and a 1.54% cancellation rate](AI_Agent/screenshots/executive-overview.jpg)
-
-![Light-theme Arabic airline comparison showing the on-time arrival rates for Delta and American Airlines](AI_Agent/screenshots/arabic-airline-comparison.jpg)
-
-### Architecture
+| Component | Purpose |
+| --- | --- |
+| [Data](Data/README.md) | Dataset sources and setup |
+| [Python](Python/README.md) | Cleaning, exploration, and validation |
+| [SQL](SQL/README.md) | Analytical queries and KPI reference results |
+| [Power BI](Power_BI/README.md) | Interactive report and its dark and light dashboard pages |
+| [AeroScope AI](AI_Agent/README.md) | Historical analytics chat, SQL Server import, and verification |
+| [Documentation](Documentation/Project_Documentation.pdf) | Original project planning and requirements |
 
 ```mermaid
 flowchart LR
@@ -25,9 +26,101 @@ flowchart LR
     Views --> Answer[Answer and supporting table]
 ```
 
-The provider receives the question and recent conversation context. AeroScope validates the returned plan and executes a parameterized query through a dedicated read-only SQL account. The app formats the SQL results locally. The KPI definitions follow the original project references. [KPI definitions](SQL/KPI_Definitions.md)
+The provider receives the question and recent conversation context. AeroScope validates the returned plan and executes a parameterized query through a dedicated read-only SQL account. The app formats the SQL results locally using the original project KPI definitions.
 
-### Install and run
+## Power BI Dashboards — Dark Mode
+
+### Executive Overview
+
+![Executive Overview dashboard in dark mode](Power_BI/Screenshots/Dark/01_Executive_Overview.png)
+
+### Airline Performance
+
+![Airline Performance dashboard in dark mode](Power_BI/Screenshots/Dark/02_Airline_Performance.png)
+
+### Time Trends
+
+![Time Trends dashboard in dark mode](Power_BI/Screenshots/Dark/03_Time_Trends.png)
+
+### Airports & Geography
+
+![Airports and Geography dashboard in dark mode](Power_BI/Screenshots/Dark/04_Airports_Geography.png)
+
+### Routes & Network
+
+![Routes and Network dashboard in dark mode](Power_BI/Screenshots/Dark/05_Routes_Network.png)
+
+### Delay & Cancellation Reasons
+
+![Delay and Cancellation Reasons dashboard in dark mode](Power_BI/Screenshots/Dark/06_Delay_Cancellation.png)
+
+### Insights & Methodology
+
+![Insights and Methodology dashboard in dark mode](Power_BI/Screenshots/Dark/07_Insights_Methodology.png)
+
+## Power BI Dashboards — Light Mode
+
+### Executive Overview
+
+![Executive Overview dashboard in light mode](Power_BI/Screenshots/Light/01_Executive_Overview.png)
+
+### Airline Performance
+
+![Airline Performance dashboard in light mode](Power_BI/Screenshots/Light/02_Airline_Performance.png)
+
+### Time Trends
+
+![Time Trends dashboard in light mode](Power_BI/Screenshots/Light/03_Time_Trends.png)
+
+### Airports & Geography
+
+![Airports and Geography dashboard in light mode](Power_BI/Screenshots/Light/04_Airports_Geography.png)
+
+### Routes & Network
+
+![Routes and Network dashboard in light mode](Power_BI/Screenshots/Light/05_Routes_Network.png)
+
+### Delay & Cancellation Reasons
+
+![Delay and Cancellation Reasons dashboard in light mode](Power_BI/Screenshots/Light/06_Delay_Cancellation.png)
+
+### Insights & Methodology
+
+![Insights and Methodology dashboard in light mode](Power_BI/Screenshots/Light/07_Insights_Methodology.png)
+
+## AI Aviation Intelligence Agent
+
+AeroScope AI is a local Streamlit app for asking questions about 2015 US domestic flights in English or Arabic. Ask for executive KPIs, airline and airport comparisons, monthly trends, route rankings, or cancellation and delay reasons. Follow-up questions reuse the recent conversation. Each analytical answer includes its result table and inspectable SQL.
+
+### Limitations
+
+- The dataset covers 2015 US domestic flights. Airport ID 15497 uses a provisional historical mapping.
+- Queries use the supported KPIs and up to two grouping dimensions. They return at most 100 rows by default, and route direction matters.
+- Question interpretation depends on the configured model. Free provider quotas can limit request throughput. Conversation context lasts for the current Streamlit session.
+
+## AI Agent Screenshots
+
+![Dark-theme executive overview showing 5,819,079 flights, an 18.61% arrival delay rate, and a 1.54% cancellation rate](AI_Agent/screenshots/executive-overview.jpg)
+
+![Light-theme Arabic airline comparison showing the on-time arrival rates for Delta and American Airlines](AI_Agent/screenshots/arabic-airline-comparison.jpg)
+
+## Technologies Used
+
+- Python for data preparation, analysis, and the AI Agent
+- SQL Server and T-SQL for analytical queries and read-only data access
+- Power BI and DAX for the interactive report
+- Streamlit and an OpenAI-compatible tool-calling provider for the chat interface
+
+## Installation and Usage
+
+### Dataset and Power BI
+
+Download the data, follow the Python setup instructions, and consult the SQL prerequisites. Open `AeroScope.pbix` in Power BI Desktop. The airport mapping input for regenerating the analysis-ready export is distributed separately. [Python setup](Python/README.md) · [SQL prerequisites](SQL/README.md) · [Power BI report](Power_BI/AeroScope.pbix)
+
+- [Original Kaggle dataset](https://www.kaggle.com/datasets/usdot/flight-delays/data)
+- [Raw and processed data archive (Google Drive)](https://drive.google.com/file/d/1nFd6_Jun76yDDsNjjq8ahTQboqmt0P1p/view)
+
+### AI Agent setup
 
 Use Python 3.11 or newer, SQL Server with columnstore support, and Microsoft ODBC Driver 18. From the repository root in PowerShell, install the app in a virtual environment and create its local environment file if needed.
 
@@ -43,36 +136,8 @@ For a new database, import the project's prepared CSVs, then provision a dedicat
 .\.venv\Scripts\python.exe -m streamlit run AI_Agent/app.py --server.address 127.0.0.1
 ```
 
-The app is normally available at [http://127.0.0.1:8501](http://127.0.0.1:8501). The final Phase 1 reliability run matched all 33 live questions through the dedicated reader. Timings, earlier failures, and reproducible test commands are in the [verification report](AI_Agent/VERIFICATION.md) and [setup guide](AI_Agent/README.md#test).
+Open the app at [http://127.0.0.1:8501](http://127.0.0.1:8501).
 
-### Limitations
+## Testing and Validation
 
-- The dataset covers 2015 US domestic flights. Airport ID 15497 uses a provisional historical mapping.
-- Queries use the supported KPIs and up to two grouping dimensions. They return at most 100 rows by default, and route direction matters.
-- Question interpretation depends on the configured model. Free provider quotas can limit request throughput. Conversation context lasts for the current Streamlit session.
-
-## Project structure
-
-| Component | Purpose |
-|---|---|
-| [AeroScope AI](AI_Agent/README.md) | Historical analytics chat, SQL Server import, and verification |
-| [Data](Data/README.md) | Dataset sources and setup |
-| [Python](Python/README.md) | Cleaning, exploration and validation |
-| [SQL](SQL/README.md) | Analytical queries and KPI reference results |
-| [Power BI](Power_BI/README.md) | Interactive report and 14 dark/light screenshots |
-| [Documentation](Documentation/Project_Documentation.pdf) | Original project planning and requirements |
-
-## Dataset access
-
-- [Original Kaggle dataset](https://www.kaggle.com/datasets/usdot/flight-delays/data)
-- [Raw and processed data archive (Google Drive)](https://drive.google.com/file/d/1nFd6_Jun76yDDsNjjq8ahTQboqmt0P1p/view)
-
-## Reported results
-
-The Phase 1 SQL Server import reproduced the original historical results of 5,819,079 flights, an 18.61% arrival delay rate among eligible completed flights, and a 1.54% cancellation rate. Arrival delays are classified at 15 minutes or more. [Verification report](AI_Agent/VERIFICATION.md)
-
-## Getting started
-
-Download the data and follow the Python setup instructions, then consult SQL prerequisites. Open [AeroScope.pbix](Power_BI/AeroScope.pbix) in Power BI Desktop. The report gallery is available without Power BI. The [AeroScope AI setup](AI_Agent/README.md) provides a database importer for the analysis-ready CSV. The airport mapping input for regenerating the export is distributed separately. See the [Phase 1 verification report](AI_Agent/VERIFICATION.md) for current verification status.
-
-Presentation is not included in this repository.
+The Phase 1 SQL Server import reproduced the historical flight total, arrival delay rate, and cancellation rate reported above. The final Phase 1 reliability run matched **33 of 33 live questions** through the dedicated read-only account. The verification report includes timings, SQL permission checks, and bilingual and multi-turn results. [Verification report](AI_Agent/VERIFICATION.md) · [Test commands](AI_Agent/README.md#test)
