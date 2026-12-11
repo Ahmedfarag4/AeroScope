@@ -26,6 +26,29 @@ Charts and reports consume verified analytical rows. The model receives the ques
 
 [Dark monthly trend screenshot](screenshots/phase2-monthly-trend.jpg) · [Light Arabic heatmap screenshot](screenshots/phase2-arabic-heatmap.jpg)
 
+## Final acceptance · December 11, 2026
+
+All **7 of 7 Phase 2 live questions passed in one complete run** using Groq and the database-scoped `aeroscope_agent` reader. The run used the original questions and expected results. SQL statement timeout remained 25 seconds.
+
+| Live case | Agent response |
+| --- | ---: |
+| Monthly volume and arrival-delay correlation | 3.725 s |
+| Arabic origin-airport map | 12.523 s |
+| Signed arrival-delay histogram | 5.677 s |
+| Exact P95, sample deviation, and sample size | 6.364 s |
+| Cancellation-reason composition | 1.035 s |
+| Monthly airline heatmap | 5.740 s |
+| Monthly cancellation-rate anomalies | 2.505 s |
+
+Median agent response was **5.677 s**, with a range of **1.035–12.523 s**. These measurements exclude deliberate API pacing and the benchmark's separate reference, coordinate, and chart checks. The full suite took 87.760 s, including those checks and pacing.
+
+The first acceptance attempt scored 6/7. The provider supplied flight and cancellation counts with the explicitly requested monthly cancellation rate, which could cause chart and analysis defaults to select a count. The planner now keeps the rate as the sole measure for that narrowly scoped request while preserving filters, explicitly requested measures, and additional groupings.
+
+- Confirmed the earlier **37/37 deterministic cases**, **35 unit tests**, **four independent SQL checks**, and **33/33 complete Phase 1 live regression**. The final unit suite passed **37 methods** after the two new planning regressions were added.
+- Reviewed both pages of each English and Arabic PDF. Verified the embedded charts and historical values. The downloaded CSV and Excel contained all 12 expected monthly counts, and the downloaded PNG decoded successfully.
+- GitHub rendered all 18 README screenshots, including the 14 original Power BI images and both original AI Agent images. All original assets matched `main` byte for byte.
+- The Git audit found no configured credential values, recognized token patterns, or disallowed local paths. At review, GitHub reported no unresolved threads, merge conflicts, or required reviews or checks.
+
 ## Export verification and stage timings
 
 English and Arabic monthly reports were opened with pypdf and rendered page by page for visual inspection. Both were two pages and contained the chart, original values, methodology, and historical recommendations. Arabic headings, table reading order, ISO generation date, and signed changes were checked visually. A geographic chart also exported as a valid PNG.

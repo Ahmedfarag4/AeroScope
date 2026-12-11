@@ -204,6 +204,31 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(answer.query.params, ("UA", "WN", 2))
         self.database.execute.assert_called_once()
 
+    def test_monthly_cancellation_anomalies_keep_only_the_requested_rate(self):
+        self.provider.complete.return_value = reply(
+            "query_flights", metrics=["flights", "cancelled", "cancellation_pct"], group_by=["month"],
+            sort="cancelled", direction="desc", filters={"airline": ["WN"]},
+        )
+        answer = self.agent.ask("Find outliers in monthly cancellation rates for WN.")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(answer.plan["metrics"], ["cancellation_pct"])
+        self.assertEqual(answer.query.params, ("WN",))
+        self.assertNotIn("sort", answer.plan)
+        self.assertIn("ORDER BY [month] ASC", answer.query.sql)
+
+    def test_monthly_anomaly_keeps_counts_when_explicitly_requested(self):
+        metrics = ["flights", "cancelled", "cancellation_pct"]
+        self.provider.complete.return_value = reply("query_flights", metrics=metrics, group_by=["month"])
+        answer = self.agent.ask("Find anomalies in monthly cancellation rates and flight counts.")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(answer.plan["metrics"], metrics)
+        self.provider.complete.return_value = reply(
+            "query_flights", metrics=["cancellation_pct"], group_by=["month", "airline"],
+        )
+        comparison = self.agent.ask("Find anomalies in monthly cancellation rates by airline.")
+        self.assertEqual(comparison.status, "ok", comparison.text)
+        self.assertEqual(comparison.plan["group_by"], ["month", "airline"])
+
     def test_delay_statistics_has_a_narrow_tool_and_canonical_report(self):
         self.provider.complete.return_value = reply("query_flights", metrics=["delay_p95_minutes"],
                                                     filters={"airline": ["AA"]})

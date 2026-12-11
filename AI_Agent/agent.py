@@ -128,6 +128,15 @@ ADVANCED_GUIDANCE = (
 AIRPORT_MAP = re.compile(r"\bmap\b|خريطة(?!\s+حرارية)", re.I)
 DELAY_SAMPLE_REQUEST = re.compile(r"\b(?:percentile|standard deviation|median|p(?:10|25|50|75|90|95|99))\b|المئين|الوسيط|الانحراف المعياري", re.I)
 GROUP_SAMPLE = re.compile(r"\b(?:by|each|across|per)\s+(?:months?|airlines?|airports?|routes?|groups?)\b|حسب|لكل", re.I)
+CANCELLATION_RATE_ANOMALY = re.compile(r"\b(?:anomal(?:y|ies)|outliers?)\b|قيم شاذة", re.I)
+MONTHLY_CANCELLATION_RATE = re.compile(
+    r"\bmonthly\s+cancell?ation\s+rates?\b|نسب(?:ة)? الإلغاء الشهرية", re.I
+)
+ADDITIONAL_ANOMALY_SCOPE = re.compile(
+    r"\b(?:and|with|versus|compare|counts?|volume|alongside|delay|diversion)\b"
+    r"|\b(?:by|per|for each|across)\s+(?:airlines?|carriers?|airports?|routes?|states?|destinations?|origins?)\b"
+    r"|\sو|أعداد|عدد|حجم|حسب|لكل", re.I
+)
 
 
 def advanced_report(question):
@@ -155,6 +164,9 @@ def analytical_scope(question):
         return None
     if CANCELLATION_REASON.search(question):
         return "cancellation_reasons"
+    if (CANCELLATION_RATE_ANOMALY.search(question) and MONTHLY_CANCELLATION_RATE.search(question)
+            and not ADDITIONAL_ANOMALY_SCOPE.search(question)):
+        return "monthly_cancellation_anomaly"
     if ROUTE_COUNT.search(question):
         return "route_count"
     match = AIRLINE_COMPARISON.search(question)
@@ -201,6 +213,13 @@ def planning_tools(scope, advanced=False, statistics_report=None, geographic_dim
         description = ("Count distinct directional routes using the routes metric. Leave group_by empty "
                        "for a total. Use grouping only for a requested breakdown and preserve scope filters.")
         required = []
+    elif scope == "monthly_cancellation_anomaly":
+        properties["report"] = {"type": "string", "enum": ["performance"]}
+        properties["metrics"] = {"type": "array", "items": {"type": "string", "enum": ["cancellation_pct"]}}
+        properties["group_by"] = {"type": "array", "items": {"type": "string", "enum": ["month"]}}
+        description = ("Return the monthly cancellation rate, with all months in the requested scope. "
+                       "Preserve any filters stated in the question.")
+        required = ["metrics"]
     else:
         properties["report"] = {"type": "string", "enum": ["performance"]}
         properties["metrics"] = {"type": "array", "items": {"type": "string", "enum": sorted(METRICS)}}
@@ -248,6 +267,17 @@ def validate_tool_call(response, tools, scope, row_cap, airline_codes=(), statis
             del plan["group_by"]
             if plan.get("sort") in dimensions:
                 del plan["sort"]
+    elif scope == "monthly_cancellation_anomaly":
+        metrics = plan.get("metrics")
+        if (not isinstance(metrics, list) or "cancellation_pct" not in metrics
+                or any(metric not in ("cancellation_pct", "flights", "cancelled") for metric in metrics)):
+            raise InvalidPlan("Expected the monthly cancellation rate")
+        if plan.get("report", "performance") != "performance" or plan.setdefault("group_by", ["month"]) != ["month"]:
+            raise InvalidPlan("Expected one cancellation rate per month")
+        plan["metrics"] = ["cancellation_pct"]
+        if plan.get("sort") in ("flights", "cancelled"):
+            plan.pop("sort")
+            plan.pop("direction", None)
     elif scope == "airline_comparison":
         filters = plan.setdefault("filters", {})
         if not isinstance(filters, dict):
