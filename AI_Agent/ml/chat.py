@@ -119,8 +119,8 @@ def respond(question, language, history, provider):
         if any(not mentioned(payload, normalized) for payload in payloads):
             return input_response(language), None
         scored = predictor().score(scenarios)
-        text = ("تقدير لنموذج تاريخي لجدول رحلات 2015." if ar else
-                "Historical model estimates for 2015 flight schedules.")
+        text = ("تقدير تجريبي لجدول رحلات تاريخي لعام 2015." if ar else
+                "Experimental model estimates for historical 2015 flight schedules.")
         return text, {"kind": "scenarios", "rows": scored}
     except ModelUnavailable:
         return ("النماذج المحلية غير جاهزة. راجع تعليمات التدريب." if ar else

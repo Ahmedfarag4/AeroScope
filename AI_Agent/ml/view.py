@@ -32,6 +32,13 @@ def named(table, key, language):
     return table[key][int(language == "ar")]
 
 
+def experimental_notice(language):
+    st.warning(tr(language, "Experimental 2015 models for historical exploration only. "
+                  "Do not use these estimates for live flights or operational decisions.",
+                  "نماذج تجريبية للاستكشاف التاريخي لعام 2015 فقط. "
+                  "تجنّب استخدام هذه التقديرات للرحلات الحالية أو القرارات التشغيلية."))
+
+
 def estimates(rows, language):
     for row in rows:
         schedule, tasks = row["schedule"], row["tasks"]
@@ -42,15 +49,22 @@ def estimates(rows, language):
             if task == "duration":
                 cell.metric(title, f"{value['value']:.1f} " + tr(language, "min", "دقيقة"))
                 low, high = value["interval"]
-                cell.caption(tr(language, f"Historical interval {low:.0f} to {high:.0f} min",
-                                f"النطاق التاريخي من {low:.0f} إلى {high:.0f} دقيقة"))
+                cell.caption(tr(language, f"Nominal 90% range: {low:.0f} to {high:.0f} min",
+                                f"نطاق اسمي 90%: من {low:.0f} إلى {high:.0f} دقيقة"))
+                cell.caption(tr(language, f"Observed holdout coverage: {value['coverage']:.1%}",
+                                f"التغطية الفعلية في الاختبار: {value['coverage']:.1%}"))
             else:
                 cell.metric(title, f"{value['value']:.1%}")
                 cell.caption(named(RISKS, value["risk"], language))
+                if task == "cancellation" and (precision := value.get("holdout_review_precision")) is not None:
+                    cell.caption(tr(language, f"Holdout review precision: {precision:.1%}",
+                                    f"دقة تنبيهات المراجعة في الاختبار: {precision:.1%}"))
         st.caption(tr(language, "Delay probability and signed duration apply to eligible completed flights. "
                       "Cancellation probability applies to scheduled flights. Negative minutes indicate early arrival.",
                       "احتمال التأخر ومدته الموقعة للرحلات المكتملة المؤهلة. احتمال الإلغاء للرحلات المجدولة. "
                       "الدقائق السالبة تعني الوصول المبكر."))
+        st.caption(tr(language, "Review labels are relative to historical thresholds. Coverage summarizes held-out flights and can vary by scenario.",
+                      "تصنيفات المراجعة مرتبطة بحدود تاريخية. التغطية ملخص لرحلات الاختبار وقد تختلف حسب السيناريو."))
         if row["unseen"]:
             st.caption(tr(language, "Rare or unavailable categories: ", "فئات نادرة أو غير متاحة: ")
                        + ", ".join(named(FEATURES, name, language) for name in row["unseen"]))
@@ -93,6 +107,8 @@ def dashboard(records, language, key):
     for cell, (label, metric) in zip(st.columns(3), metrics, strict=True):
         cell.metric(label, f"{test[metric]:.3f}")
     if task == "duration":
+        st.caption(tr(language, f"Nominal interval 90% · observed coverage {test['empirical_90pct_coverage']:.1%}",
+                      f"النطاق الاسمي 90% · التغطية الفعلية {test['empirical_90pct_coverage']:.1%}"))
         st.caption(tr(language, "Residuals P05 / P50 / P95 (minutes)", "البواقي عند المئينات 5 و50 و95 (دقائق)")
                    + " · " + " / ".join(f"{value:.1f}" for value in test["residual_quantiles"]))
         with st.expander(tr(language, "Errors by airline and airport", "الأخطاء حسب شركة الطيران والمطار")):
@@ -110,6 +126,8 @@ def dashboard(records, language, key):
         confusion.update_yaxes(autorange="reversed")
         show_plot(confusion, f"confusion_{key}")
         with st.expander(tr(language, "Probability calibration", "معايرة الاحتمالات")):
+            st.caption(tr(language, "Holdout Brier, raw / calibrated", "درجة برير في الاختبار قبل المعايرة وبعدها")
+                       + f" · {test['uncalibrated_brier']:.6f} / {test['brier']:.6f}")
             points = test["calibration"]
             reliability = go.Figure(go.Scatter(x=[row["predicted"] for row in points],
                                                y=[row["observed"] for row in points], mode="markers+lines"))
@@ -134,6 +152,7 @@ def dashboard(records, language, key):
 
 
 def render_prediction(payload, language, key):
+    experimental_notice(language)
     if payload["kind"] == "evaluation":
         dashboard(payload["tasks"], language, key)
     else:
@@ -143,6 +162,7 @@ def render_prediction(payload, language, key):
 def workspace():
     language = st.selectbox("Language · اللغة", ["en", "ar"], format_func={"en": "English", "ar": "العربية"}.get)
     st.header(tr(language, "Predictive Intelligence", "الذكاء التنبؤي"))
+    experimental_notice(language)
     st.caption(tr(language, "Historical 2015 schedule scenarios. Models were trained on January–August "
                   "and evaluated on November–December.",
                   "سيناريوهات الجداول التاريخية لعام 2015. دُرّبت النماذج من يناير إلى أغسطس وقُيّمت في نوفمبر وديسمبر."))

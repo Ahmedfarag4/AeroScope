@@ -82,6 +82,8 @@ class Predictor:
                     else:
                         value = probability(margin * scale + meta["calibration"]["intercept"])
                         prediction = {"value": value, "risk": risk(value, meta["risk"]), "thresholds": meta["risk"]}
+                        if task == "cancellation":
+                            prediction["holdout_review_precision"] = meta["test"]["precision"]
                     row["tasks"][task] = {**prediction, "factors": factors}
         event(logging.INFO, "local_prediction", scenarios=len(scenarios),
               duration_ms=round((perf_counter() - started) * 1000, 2))

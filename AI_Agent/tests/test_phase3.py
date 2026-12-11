@@ -141,7 +141,7 @@ class BundleTests(unittest.TestCase):
                 manifest["tasks"][task] = {
                     "model_bytes": artifact.stat().st_size, "sha256": digest,
                     "calibration": {"scale": 1, "intercept": 0}, "risk": {"review": .2, "high": .4},
-                    "interval_residual_offsets": [-15, 20], "test": {"empirical_90pct_coverage": .88},
+                    "interval_residual_offsets": [-15, 20], "test": {"empirical_90pct_coverage": .88, "precision": .25},
                 }
             (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
             with patch.object(inference, "MODELS", root):
@@ -174,12 +174,16 @@ class PredictiveWorkspaceTests(unittest.TestCase):
         submit = next(button for button in app.button if button.label == "Estimate historical risk")
         submit.click().run()
         self.assertFalse(app.exception)
+        self.assertIn("Experimental 2015 models", app.warning[0].value)
+        self.assertTrue(any("coverage" in note.value for note in app.caption))
+        self.assertTrue(any("Holdout review precision" in note.value for note in app.caption))
         self.assertEqual(len(app.metric), 3)
         self.assertIn("Cancellation", [metric.label for metric in app.metric])
         language = next(widget for widget in app.selectbox if widget.label == "Language · اللغة")
         language.set_value("ar").run()
         self.assertFalse(app.exception)
         self.assertIn("الإلغاء", [metric.label for metric in app.metric])
+        self.assertIn("نماذج تجريبية", app.warning[0].value)
         app.radio(key="predictive_view").set_value("evaluation").run()
         self.assertFalse(app.exception)
         self.assertIn("ROC AUC", [metric.label for metric in app.metric])

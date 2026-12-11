@@ -74,7 +74,7 @@ Open the local URL Streamlit prints, normally `http://127.0.0.1:8501`. The app m
 
 ## Phase 3 Predictive Intelligence
 
-The predictive workspace uses three locally trained models to estimate schedule-only 2015 arrival delay risk, cancellation risk, and signed conditional arrival delay. It includes risk thresholds, individual feature contributions, and a holdout dashboard. [Model card and leakage controls](ml/MODEL_CARD.md) · [Evaluation metrics](ml/evaluation_2015.json)
+The predictive workspace uses three experimental local models to estimate schedule-only 2015 arrival delay risk, cancellation risk, and signed conditional arrival delay. It is for historical exploration only. The interface displays the measured cancellation review precision and duration interval coverage alongside the estimates. [Model card and leakage controls](ml/MODEL_CARD.md) · [Evaluation metrics](ml/evaluation_2015.json)
 
 Prepare the local bundle once from the repository root. The same dedicated SQL reader is required for extraction. The app uses the trained bundle for subsequent form submissions without requesting SQL or calling a provider.
 

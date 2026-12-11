@@ -94,7 +94,7 @@ AeroScope AI is a local Streamlit app for asking questions about 2015 US domesti
 
 Phase 2 adds interactive Plotly charts, exact delay percentiles, correlation and anomaly detection, and historical decision support. Download verified results as CSV or Excel, save the selected chart as a PNG, or generate an English or Arabic PDF report. [Phase 2 usage and methods](AI_Agent/README.md#phase-2-analysis-and-exports)
 
-Phase 3 adds a Predictive Intelligence workspace for historical schedule scenarios. Three local models estimate arrival-delay risk, cancellation risk, and signed arrival delay. Scenarios can be scored in the form or through bilingual chat. [Setup](AI_Agent/README.md#phase-3-predictive-intelligence) · [Model card](AI_Agent/ml/MODEL_CARD.md)
+Phase 3 adds a Predictive Intelligence workspace for historical schedule scenarios. Three experimental local models estimate arrival-delay risk, cancellation risk, and signed arrival delay through the form and bilingual chat. Their intended use is exploration of the 2015 dataset. Cancellation review precision was 2.90%, and the nominal 90% delay interval covered 85.38% of held-out outcomes. [Setup](AI_Agent/README.md#phase-3-predictive-intelligence) · [Model card](AI_Agent/ml/MODEL_CARD.md)
 
 ### Limitations
 

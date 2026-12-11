@@ -81,6 +81,12 @@ The host exposed four logical CPUs and 7.82 GiB RAM. LightGBM used two threads a
 
 The staged Git audit checked all 110 tracked paths for current credentials, recognizable token patterns, and disallowed local artifacts. The original SQL, Python, data, Power BI, 18 README screenshots, and previous benchmark fixtures were preserved. The updated README links to 20 valid local images.
 
+## Final model-quality acceptance
+
+The review kept the November–December results, native models, and selected parameters frozen. October development diagnostics investigated the cancellation precision–recall tradeoff, raw and calibrated probabilities, duration bias, and alternative residual intervals. A July-frozen historical cancellation score showed a development-only ranking gain. The fixed late-October threshold experiments still gave low precision, and the duration experiments traded MAE for squared error or changed interval tail balance. The experimental warnings and measured limitations are visible in the English and Arabic workspace and prediction results. [Quality review and independent evaluation protocol](ml/QUALITY_REVIEW.md)
+
+Nine focused Phase 3 test methods passed. Edge verified the experimental warnings, holdout precision and interval coverage captions, both themes, Arabic labels, and the narrow layout. The saved model digests and original evaluation metrics matched exactly. The historical live benchmark evidence above remains applicable to the preserved analytical paths.
+
 ## Limitations
 
-The outputs model schedule-only historical associations. Cancellation precision remains low, and duration improves MAE only marginally, with negative R². Feature attributions describe model behavior. The approved view carries the six-hour scheduled departure band and route distance. Exact scheduled arrival and elapsed minutes are unavailable through that view. Chat scoring requires explicitly stated 2015 dates and local times.
+These experimental models are intended for historical exploration only. Cancellation precision remains low, and duration improves MAE only marginally, with negative R². Feature attributions describe model behavior. The approved view carries the six-hour scheduled departure band and route distance. Exact scheduled arrival and elapsed minutes are unavailable through that view. Chat scoring requires explicitly stated 2015 dates and local times.
