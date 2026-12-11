@@ -204,6 +204,44 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(answer.query.params, ("UA", "WN", 2))
         self.database.execute.assert_called_once()
 
+    def test_delay_reason_rank_ignores_implicit_group_and_retains_requested_filter(self):
+        self.provider.complete.side_effect = [
+            reply("discover_schema"),
+            reply("query_flights", metrics=["reported_minutes"], group_by=["delay_cause"],
+                  sort="reported_minutes", direction="desc", filters={"airline": ["DL"]}),
+        ]
+        answer = self.agent.ask("Rank arrival delay causes by total reported minutes for DL.")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(answer.plan["report"], "delay_reasons")
+        self.assertNotIn("group_by", answer.plan)
+        self.assertEqual(answer.query.params, ("DL",))
+        self.assertIn("ORDER BY [reported_minutes] DESC", answer.query.sql)
+        self.database.execute.assert_called_once()
+
+    def test_native_provider_rejection_can_retry_a_general_read_only_analysis(self):
+        self.provider.complete.side_effect = [
+            ToolCallRejected("Rejected tool input"),
+            reply("query_flights", metrics=["avg_late_arrival_minutes"]),
+        ]
+        answer = self.agent.ask("What is the mean arrival delay among late eligible flights?")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(self.provider.complete.call_count, 2)
+        self.assertIs(self.provider.complete.call_args_list[0].args[1],
+                      self.provider.complete.call_args_list[1].args[1])
+        self.database.execute.assert_called_once()
+
+    def test_invalid_general_plan_can_retry_without_executing_the_rejected_plan(self):
+        self.provider.complete.side_effect = [
+            reply("query_flights", metrics=["flight_count"], group_by=["month"], sort="flight_count"),
+            reply("query_flights", metrics=["flights"], group_by=["month"], sort="flights",
+                  direction="desc", limit=1),
+        ]
+        answer = self.agent.ask("Which calendar month had the highest number of scheduled flights?")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(self.provider.complete.call_count, 2)
+        self.assertIn("ORDER BY [flights] DESC", answer.query.sql)
+        self.database.execute.assert_called_once_with(answer.query)
+
     def test_monthly_cancellation_anomalies_keep_only_the_requested_rate(self):
         self.provider.complete.return_value = reply(
             "query_flights", metrics=["flights", "cancelled", "cancellation_pct"], group_by=["month"],

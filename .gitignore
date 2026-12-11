@@ -4,6 +4,7 @@ Data/reference/
 __pycache__/
 .ipynb_checkpoints/
 .venv/
+.aeroscope-ml/
 .env
 *.bak
 *.zip

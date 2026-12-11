@@ -94,6 +94,8 @@ AeroScope AI is a local Streamlit app for asking questions about 2015 US domesti
 
 Phase 2 adds interactive Plotly charts, exact delay percentiles, correlation and anomaly detection, and historical decision support. Download verified results as CSV or Excel, save the selected chart as a PNG, or generate an English or Arabic PDF report. [Phase 2 usage and methods](AI_Agent/README.md#phase-2-analysis-and-exports)
 
+Phase 3 adds a Predictive Intelligence workspace for historical schedule scenarios. Three local models estimate arrival-delay risk, cancellation risk, and signed arrival delay. Scenarios can be scored in the form or through bilingual chat. [Setup](AI_Agent/README.md#phase-3-predictive-intelligence) · [Model card](AI_Agent/ml/MODEL_CARD.md)
+
 ### Limitations
 
 - The dataset covers 2015 US domestic flights. Airport ID 15497 uses a provisional historical mapping.
@@ -110,12 +112,17 @@ Phase 2 adds interactive Plotly charts, exact delay percentiles, correlation and
 
 ![Light-mode Phase 2 Arabic heatmap comparing monthly flight counts for American Airlines and Delta](AI_Agent/screenshots/phase2-arabic-heatmap.jpg)
 
+![Phase 3 historical flight scenario with arrival-delay risk, cancellation risk, and signed delay estimate](AI_Agent/screenshots/phase3-prediction.jpg)
+
+![Light-mode Phase 3 arrival-delay evaluation with held-out metrics and confusion matrix](AI_Agent/screenshots/phase3-evaluation.jpg)
+
 ## Technologies Used
 
 - Python for data preparation, analysis, and the AI Agent
 - SQL Server and T-SQL for analytical queries and read-only data access
 - Power BI and DAX for the interactive report
 - Streamlit and an OpenAI-compatible tool-calling provider for the chat interface
+- LightGBM and scikit-learn for local schedule modeling, calibration, and evaluation
 
 ## Installation and Usage
 
@@ -149,3 +156,5 @@ Open the app at [http://127.0.0.1:8501](http://127.0.0.1:8501).
 The Phase 1 SQL Server import reproduced the historical flight total, arrival delay rate, and cancellation rate reported above. The final Phase 1 reliability run matched **33 of 33 live questions** through the dedicated read-only account. The verification report includes timings, SQL permission checks, and bilingual and multi-turn results. [Verification report](AI_Agent/VERIFICATION.md) · [Test commands](AI_Agent/README.md#test)
 
 Phase 2 adds chart, statistics, report and export regressions, with separate live provider checks. [Phase 2 verification report](AI_Agent/VERIFICATION_PHASE2.md)
+
+Phase 3 evaluates models on an untouched November–December 2015 test split and records class imbalance, calibration, baseline comparisons, subgroup error, and inference performance. [Phase 3 verification report](AI_Agent/VERIFICATION_PHASE3.md)

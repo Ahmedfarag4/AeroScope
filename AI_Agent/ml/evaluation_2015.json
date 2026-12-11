@@ -1,0 +1,927 @@
+{
+  "version": "aeroscope-2015-v1",
+  "features": [
+    "airline",
+    "origin",
+    "destination",
+    "route",
+    "time_band",
+    "day_of_week",
+    "month_sin",
+    "month_cos",
+    "distance"
+  ],
+  "tasks": {
+    "delay": {
+      "selected": "lightgbm_shallow",
+      "selection_metric": "average_precision",
+      "candidates": [
+        {
+          "model": "dummy_prevalence",
+          "selection_score": 0.12995912609027746
+        },
+        {
+          "model": "lightgbm_shallow",
+          "selection_score": 0.1953974461244481,
+          "fit_seconds": 1169.515
+        },
+        {
+          "model": "lightgbm_regular",
+          "selection_score": 0.19457493248748575,
+          "fit_seconds": 14.132
+        }
+      ],
+      "dummy_prediction": 0.2021455317735672,
+      "training": {
+        "rows": 479135,
+        "positive": 96855,
+        "negative": 382280,
+        "prevalence": 0.2021455317735672
+      },
+      "selection": {
+        "rows": 462153,
+        "positive": 60061,
+        "negative": 402092,
+        "prevalence": 0.1299591213464737
+      },
+      "gain": {
+        "airline": 30339.14382171631,
+        "origin": 28496.66014289856,
+        "destination": 21738.422874450684,
+        "route": 27362.106689453125,
+        "time_band": 66641.77009963989,
+        "day_of_week": 5289.2489948272705,
+        "month_sin": 7376.711347579956,
+        "month_cos": 6002.810516357422,
+        "distance": 90.4552993774414
+      },
+      "inference": {
+        "median_ms": 0.152299995534122,
+        "p95_ms": 0.43186503462493037
+      },
+      "calibration_population": {
+        "rows": 237472,
+        "positive": 28892,
+        "negative": 208580,
+        "prevalence": 0.1216648668050766
+      },
+      "calibration": {
+        "scale": 0.8059380381383809,
+        "intercept": -0.836505585596531
+      },
+      "risk": {
+        "review": 0.12164360513691877,
+        "high": 0.177201799610264
+      },
+      "decision_validation": {
+        "rows": 245406,
+        "positive": 31187,
+        "negative": 214219,
+        "prevalence": 0.12708328664302826,
+        "threshold": 0.12164360513691877,
+        "accuracy": 0.5584337791252048,
+        "precision": 0.16505216742183568,
+        "recall": 0.6097091736941674,
+        "f1": 0.2597801807463472,
+        "roc_auc": 0.6045944880673741,
+        "average_precision": 0.17193584509274804,
+        "brier": 0.1093412949200304,
+        "confusion": [
+          [
+            118028,
+            96191
+          ],
+          [
+            12172,
+            19015
+          ]
+        ],
+        "calibration": [
+          {
+            "predicted": 0.06017816614375863,
+            "observed": 0.0565176643168575
+          },
+          {
+            "predicted": 0.07392535652525667,
+            "observed": 0.08177817618775976
+          },
+          {
+            "predicted": 0.08473966134254421,
+            "observed": 0.10497147514262428
+          },
+          {
+            "predicted": 0.09533283451144962,
+            "observed": 0.10272186455871567
+          },
+          {
+            "predicted": 0.10891727773576067,
+            "observed": 0.11190350055014467
+          },
+          {
+            "predicted": 0.12439205247714796,
+            "observed": 0.1375713121434393
+          },
+          {
+            "predicted": 0.13776304107477233,
+            "observed": 0.15406870135691292
+          },
+          {
+            "predicted": 0.15049277235577718,
+            "observed": 0.16083289189519578
+          },
+          {
+            "predicted": 0.16675008901008354,
+            "observed": 0.16476531942633638
+          },
+          {
+            "predicted": 0.20201171515517974,
+            "observed": 0.19571242256276492
+          }
+        ]
+      },
+      "test": {
+        "rows": 932084,
+        "positive": 167343,
+        "negative": 764741,
+        "prevalence": 0.1795363873243332,
+        "threshold": 0.12164360513691877,
+        "accuracy": 0.5311302414803816,
+        "precision": 0.2247913609450548,
+        "recall": 0.658163173840555,
+        "f1": 0.3351234740698368,
+        "roc_auc": 0.6090525417775464,
+        "average_precision": 0.24274442991705292,
+        "brier": 0.14720999034001328,
+        "confusion": [
+          [
+            384919,
+            379822
+          ],
+          [
+            57204,
+            110139
+          ]
+        ],
+        "calibration": [
+          {
+            "predicted": 0.06320822231939104,
+            "observed": 0.09397931596790113
+          },
+          {
+            "predicted": 0.07997667973548293,
+            "observed": 0.11803454564960841
+          },
+          {
+            "predicted": 0.09387966898613918,
+            "observed": 0.128999034438365
+          },
+          {
+            "predicted": 0.10618305268139215,
+            "observed": 0.1498508999635295
+          },
+          {
+            "predicted": 0.11868052152284254,
+            "observed": 0.16909539650177058
+          },
+          {
+            "predicted": 0.1306688490456527,
+            "observed": 0.1911270854567888
+          },
+          {
+            "predicted": 0.1418756949671053,
+            "observed": 0.20483607964297976
+          },
+          {
+            "predicted": 0.15425635377678748,
+            "observed": 0.21954490349851413
+          },
+          {
+            "predicted": 0.16980534300380776,
+            "observed": 0.23904809931010804
+          },
+          {
+            "predicted": 0.20332389987108812,
+            "observed": 0.280866085127842
+          }
+        ],
+        "baseline": {
+          "rows": 932084,
+          "positive": 167343,
+          "negative": 764741,
+          "prevalence": 0.1795363873243332,
+          "threshold": 0.5,
+          "accuracy": 0.8204636062844122,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "roc_auc": 0.5,
+          "average_precision": 0.17953639371558786,
+          "brier": 0.14781425017091407,
+          "confusion": [
+            [
+              764741,
+              0
+            ],
+            [
+              167343,
+              0
+            ]
+          ],
+          "calibration": [
+            {
+              "predicted": 0.2021455317735672,
+              "observed": 0.17953639371558786
+            }
+          ]
+        },
+        "uncalibrated_brier": 0.1450499362875453
+      },
+      "sha256": "393dc0625b6b52712eb7f19da6f0449862b1427ed989916bd1196a669e64519a",
+      "model_bytes": 138859
+    },
+    "cancellation": {
+      "selected": "lightgbm_shallow",
+      "selection_metric": "average_precision",
+      "candidates": [
+        {
+          "model": "dummy_prevalence",
+          "selection_score": 0.004462883861781799
+        },
+        {
+          "model": "lightgbm_shallow",
+          "selection_score": 0.01913091315228167,
+          "fit_seconds": 5.886
+        },
+        {
+          "model": "lightgbm_regular",
+          "selection_score": 0.018033572864104307,
+          "fit_seconds": 8.867
+        }
+      ],
+      "dummy_prediction": 0.01876644976437092,
+      "training": {
+        "rows": 489757,
+        "positive": 9191,
+        "negative": 480566,
+        "prevalence": 0.01876644976437092
+      },
+      "selection": {
+        "rows": 464946,
+        "positive": 2075,
+        "negative": 462871,
+        "prevalence": 0.004462883807718754
+      },
+      "gain": {
+        "airline": 13756.617568016052,
+        "origin": 24942.514936447144,
+        "destination": 21604.719272613525,
+        "route": 12273.416021347046,
+        "time_band": 1585.409592628479,
+        "day_of_week": 11249.418836593628,
+        "month_sin": 6069.03667640686,
+        "month_cos": 16836.940479278564,
+        "distance": 166.4925022125244
+      },
+      "inference": {
+        "median_ms": 0.15659999917261302,
+        "p95_ms": 0.36934501258656377
+      },
+      "calibration_population": {
+        "rows": 238413,
+        "positive": 655,
+        "negative": 237758,
+        "prevalence": 0.002747333375737071
+      },
+      "calibration": {
+        "scale": 0.9697348192084925,
+        "intercept": -1.5276376651089292
+      },
+      "risk": {
+        "review": 0.0074785042319414855,
+        "high": 0.009478504231941486
+      },
+      "decision_validation": {
+        "rows": 247752,
+        "positive": 1799,
+        "negative": 245953,
+        "prevalence": 0.007261293474584818,
+        "threshold": 0.0074785042319414855,
+        "accuracy": 0.9419984500629662,
+        "precision": 0.014970290917509068,
+        "recall": 0.10783768760422457,
+        "f1": 0.026290825315083345,
+        "roc_auc": 0.6341286735217222,
+        "average_precision": 0.011316098083108683,
+        "brier": 0.007221948483486046,
+        "confusion": [
+          [
+            233188,
+            12765
+          ],
+          [
+            1605,
+            194
+          ]
+        ],
+        "calibration": [
+          {
+            "predicted": 0.00048576227318559815,
+            "observed": 0.00036325476267355504
+          },
+          {
+            "predicted": 0.0007886651438609565,
+            "observed": 0.002824858757062147
+          },
+          {
+            "predicted": 0.0010958383045913931,
+            "observed": 0.006053757365404795
+          },
+          {
+            "predicted": 0.001379038864521119,
+            "observed": 0.0065810723514211885
+          },
+          {
+            "predicted": 0.0016788430903784011,
+            "observed": 0.008072653884964682
+          },
+          {
+            "predicted": 0.0020247589027721953,
+            "observed": 0.007507265095253471
+          },
+          {
+            "predicted": 0.0024794627639514724,
+            "observed": 0.008516993622346009
+          },
+          {
+            "predicted": 0.0031632563128386735,
+            "observed": 0.009081735620585268
+          },
+          {
+            "predicted": 0.004403676585178775,
+            "observed": 0.010534388117533097
+          },
+          {
+            "predicted": 0.008806888666491307,
+            "observed": 0.013078227173649794
+          }
+        ]
+      },
+      "test": {
+        "rows": 947202,
+        "positive": 12662,
+        "negative": 934540,
+        "prevalence": 0.013367792591452599,
+        "threshold": 0.0074785042319414855,
+        "accuracy": 0.7895042451346176,
+        "precision": 0.028984410473739973,
+        "recall": 0.4537197915021324,
+        "f1": 0.054488030653666676,
+        "roc_auc": 0.7005055545045153,
+        "average_precision": 0.030243068617495858,
+        "brier": 0.013169473060348104,
+        "confusion": [
+          [
+            742075,
+            192465
+          ],
+          [
+            6917,
+            5745
+          ]
+        ],
+        "calibration": [
+          {
+            "predicted": 0.0008157601441100946,
+            "observed": 0.0017947066710302672
+          },
+          {
+            "predicted": 0.001316194314453909,
+            "observed": 0.0037162554503320346
+          },
+          {
+            "predicted": 0.0017480835846676404,
+            "observed": 0.006260491337718141
+          },
+          {
+            "predicted": 0.002251796321536644,
+            "observed": 0.007960472138347515
+          },
+          {
+            "predicted": 0.00286657306713892,
+            "observed": 0.010567543600354714
+          },
+          {
+            "predicted": 0.0036640859935015485,
+            "observed": 0.012605973584467413
+          },
+          {
+            "predicted": 0.004767573653384381,
+            "observed": 0.014421604957822612
+          },
+          {
+            "predicted": 0.0064997065752370525,
+            "observed": 0.017704814189189188
+          },
+          {
+            "predicted": 0.0097733991831706,
+            "observed": 0.022244040455226873
+          },
+          {
+            "predicted": 0.02126250473289356,
+            "observed": 0.03640241134302516
+          }
+        ],
+        "baseline": {
+          "rows": 947202,
+          "positive": 12662,
+          "negative": 934540,
+          "prevalence": 0.013367792591452599,
+          "threshold": 0.5,
+          "accuracy": 0.9866322072799677,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "roc_auc": 0.5,
+          "average_precision": 0.013367792720032263,
+          "brier": 0.0132182403357089,
+          "confusion": [
+            [
+              934540,
+              0
+            ],
+            [
+              12662,
+              0
+            ]
+          ],
+          "calibration": [
+            {
+              "predicted": 0.01876644976437092,
+              "observed": 0.013367792720032263
+            }
+          ]
+        },
+        "uncalibrated_brier": 0.0134509853605517
+      },
+      "sha256": "84a70fb01316839c723f76125ec1fbf00c2d3b59f1ccc6e3034c25c80541ab6c",
+      "model_bytes": 138697
+    },
+    "duration": {
+      "selected": "lightgbm_regular",
+      "selection_metric": "mae",
+      "candidates": [
+        {
+          "model": "dummy_median",
+          "selection_score": 15.721083710372971
+        },
+        {
+          "model": "lightgbm_shallow",
+          "selection_score": 15.397751659715992,
+          "fit_seconds": 6.058
+        },
+        {
+          "model": "lightgbm_regular",
+          "selection_score": 15.29204894946742,
+          "fit_seconds": 10.839
+        }
+      ],
+      "dummy_prediction": -4.0,
+      "training": {
+        "rows": 479135
+      },
+      "selection": {
+        "rows": 462153
+      },
+      "gain": {
+        "airline": 39167.0302772522,
+        "origin": 73828.15463972092,
+        "destination": 54825.54863214493,
+        "route": 87266.76055574417,
+        "time_band": 41870.4089550972,
+        "day_of_week": 10491.847949028015,
+        "month_sin": 7442.034221172333,
+        "month_cos": 9101.254348278046,
+        "distance": 954.7939858436584
+      },
+      "inference": {
+        "median_ms": 0.28384997858665884,
+        "p95_ms": 0.4164300131378694
+      },
+      "calibration_population": {
+        "rows": 237472
+      },
+      "interval_residual_offsets": [
+        -20.74878847653364,
+        43.1076328131862
+      ],
+      "decision_validation": {
+        "rows": 245406,
+        "mae": 15.487363371411197,
+        "rmse": 34.89106479582871,
+        "r2": -0.008216087320764842,
+        "residual_quantiles": [
+          -19.938429158895694,
+          -1.8413705107657083,
+          47.09594526094685
+        ],
+        "residual_mean": 4.641167504257367
+      },
+      "test": {
+        "rows": 932084,
+        "mae": 19.324734390741064,
+        "rmse": 41.44671060283358,
+        "r2": -0.02378093022522454,
+        "residual_quantiles": [
+          -22.418198868855683,
+          -1.2617703513563292,
+          66.5525738070196
+        ],
+        "residual_mean": 7.6636767709280065,
+        "empirical_90pct_coverage": 0.8537524514957879,
+        "by_group": {
+          "airline": [
+            {
+              "group": "WN",
+              "rows": 208449,
+              "mae": 16.901206284392625,
+              "bias": 7.646586282176889
+            },
+            {
+              "group": "AA",
+              "rows": 148210,
+              "mae": 19.10746376314528,
+              "bias": 7.064805301674237
+            },
+            {
+              "group": "DL",
+              "rows": 142426,
+              "mae": 17.12160162537418,
+              "bias": 6.719979698057664
+            },
+            {
+              "group": "OO",
+              "rows": 92457,
+              "mae": 21.22298899975997,
+              "bias": 11.116952373477881
+            },
+            {
+              "group": "UA",
+              "rows": 84790,
+              "mae": 23.947839074482154,
+              "bias": 7.816857730199366
+            },
+            {
+              "group": "EV",
+              "rows": 84074,
+              "mae": 20.25868533724027,
+              "bias": 9.14916891492727
+            },
+            {
+              "group": "B6",
+              "rows": 44739,
+              "mae": 22.205661579984028,
+              "bias": 10.600494115169953
+            },
+            {
+              "group": "MQ",
+              "rows": 39422,
+              "mae": 20.755380013815266,
+              "bias": 3.203910602220161
+            },
+            {
+              "group": "AS",
+              "rows": 28181,
+              "mae": 16.862752308262664,
+              "bias": 2.781756880753086
+            },
+            {
+              "group": "NK",
+              "rows": 20523,
+              "mae": 22.414144594792546,
+              "bias": 8.921733563281135
+            },
+            {
+              "group": "F9",
+              "rows": 15731,
+              "mae": 26.45307220754174,
+              "bias": 9.440965482082083
+            },
+            {
+              "group": "HA",
+              "rows": 12267,
+              "mae": 9.859053135630019,
+              "bias": -2.932227301605177
+            },
+            {
+              "group": "VX",
+              "rows": 10815,
+              "mae": 22.08147787076502,
+              "bias": 10.23155423455863
+            }
+          ],
+          "origin": [
+            {
+              "group": "ATL",
+              "rows": 61460,
+              "mae": 16.590436079880842,
+              "bias": 7.612196186886965
+            },
+            {
+              "group": "ORD",
+              "rows": 49830,
+              "mae": 22.280748343979162,
+              "bias": 8.377363268295364
+            },
+            {
+              "group": "DFW",
+              "rows": 39261,
+              "mae": 19.10781269578242,
+              "bias": 8.601585466139332
+            },
+            {
+              "group": "DEN",
+              "rows": 34390,
+              "mae": 21.789563098702768,
+              "bias": 10.684530391798924
+            },
+            {
+              "group": "LAX",
+              "rows": 33133,
+              "mae": 20.080164330937627,
+              "bias": 6.102682339245317
+            },
+            {
+              "group": "SFO",
+              "rows": 26831,
+              "mae": 23.37502395356701,
+              "bias": 11.725692538755293
+            },
+            {
+              "group": "PHX",
+              "rows": 25602,
+              "mae": 16.40589316540986,
+              "bias": 4.619837512197522
+            },
+            {
+              "group": "IAH",
+              "rows": 24840,
+              "mae": 19.57793805374537,
+              "bias": 7.0461454422049865
+            },
+            {
+              "group": "LAS",
+              "rows": 23801,
+              "mae": 18.469995132538482,
+              "bias": 7.6390516658123575
+            },
+            {
+              "group": "MCO",
+              "rows": 20523,
+              "mae": 18.73952173681873,
+              "bias": 5.359193613086331
+            },
+            {
+              "group": "SEA",
+              "rows": 19942,
+              "mae": 18.26632741498744,
+              "bias": 6.826788607803126
+            },
+            {
+              "group": "MSP",
+              "rows": 19442,
+              "mae": 18.905820143572665,
+              "bias": 7.581447995779183
+            },
+            {
+              "group": "DTW",
+              "rows": 19262,
+              "mae": 18.211735699662935,
+              "bias": 5.7409153369142
+            },
+            {
+              "group": "EWR",
+              "rows": 18586,
+              "mae": 22.856149155918345,
+              "bias": 8.295219284529109
+            },
+            {
+              "group": "BOS",
+              "rows": 18377,
+              "mae": 20.9297445286551,
+              "bias": 3.2523029173070093
+            }
+          ],
+          "destination": [
+            {
+              "group": "ATL",
+              "rows": 61424,
+              "mae": 18.8010172962645,
+              "bias": 10.563414031173798
+            },
+            {
+              "group": "ORD",
+              "rows": 49655,
+              "mae": 24.24288824309756,
+              "bias": 5.676804907571912
+            },
+            {
+              "group": "DFW",
+              "rows": 39052,
+              "mae": 21.549292260346487,
+              "bias": 7.133108592752624
+            },
+            {
+              "group": "DEN",
+              "rows": 34428,
+              "mae": 21.67380471144532,
+              "bias": 9.902013328183429
+            },
+            {
+              "group": "LAX",
+              "rows": 33120,
+              "mae": 20.49618246279176,
+              "bias": 8.528062083094447
+            },
+            {
+              "group": "SFO",
+              "rows": 26836,
+              "mae": 27.031221274306578,
+              "bias": 15.95856448208729
+            },
+            {
+              "group": "PHX",
+              "rows": 25615,
+              "mae": 17.02508239516991,
+              "bias": 7.669381268663438
+            },
+            {
+              "group": "IAH",
+              "rows": 24764,
+              "mae": 20.67516370070799,
+              "bias": 8.709107196190647
+            },
+            {
+              "group": "LAS",
+              "rows": 23831,
+              "mae": 17.523400012711537,
+              "bias": 8.739652282403707
+            },
+            {
+              "group": "MCO",
+              "rows": 20568,
+              "mae": 19.65981718720382,
+              "bias": 4.691545638798193
+            },
+            {
+              "group": "SEA",
+              "rows": 19942,
+              "mae": 19.22417560485699,
+              "bias": 5.523198620677968
+            },
+            {
+              "group": "MSP",
+              "rows": 19465,
+              "mae": 19.371199694379587,
+              "bias": 6.862061318610677
+            },
+            {
+              "group": "DTW",
+              "rows": 19301,
+              "mae": 17.493963008341392,
+              "bias": 5.290821201779427
+            },
+            {
+              "group": "EWR",
+              "rows": 18541,
+              "mae": 25.702860208027868,
+              "bias": 12.171305905652066
+            },
+            {
+              "group": "BOS",
+              "rows": 18423,
+              "mae": 19.11850731237275,
+              "bias": 5.432687701324152
+            }
+          ]
+        },
+        "baseline": {
+          "rows": 932084,
+          "mae": 19.524418400058362,
+          "rmse": 41.66459671310974,
+          "r2": -0.03457329356301542,
+          "residual_quantiles": [
+            -23.0,
+            -2.0,
+            68.0
+          ],
+          "residual_mean": 7.616525978345299
+        }
+      },
+      "sha256": "f7de393e17b273d326bf7953a40b6612f72123b427ff5a81b5b342b47af84177",
+      "model_bytes": 544049
+    }
+  },
+  "source": {
+    "version": 1,
+    "fields": [
+      "flight_date",
+      "airline",
+      "origin",
+      "destination",
+      "time_band",
+      "distance",
+      "cancelled",
+      "diverted",
+      "arrival_eligible",
+      "arrival_delay"
+    ],
+    "rows_by_month": [
+      469968,
+      429191,
+      504312,
+      485151,
+      496993,
+      503897,
+      520718,
+      510536,
+      464946,
+      486165,
+      467972,
+      479230
+    ],
+    "seconds": 118.753
+  },
+  "training_rows_by_month": [
+    58808,
+    53605,
+    62843,
+    60874,
+    61824,
+    63243,
+    64820,
+    63740
+  ],
+  "sampling_modulus": 8,
+  "seed": 2015,
+  "total_seconds": 1486.332,
+  "memory": {
+    "rss_bytes": 511840256,
+    "minimum_system_available_bytes": 244535296
+  },
+  "dependencies": {
+    "python": "3.14.6",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "pyarrow": "26.0.1",
+    "lightgbm": "4.7.0",
+    "scikit-learn": "1.10.0",
+    "scipy": "1.18.1"
+  },
+  "warm_three_task_inference": {
+    "runs": 25,
+    "median_ms": 9.519,
+    "max_ms": 11.038,
+    "cold_bundle_load_seconds": 2.111
+  },
+  "periods": {
+    "training": [
+      "2015-01-01",
+      "2015-08-31"
+    ],
+    "selection": [
+      "2015-09-01",
+      "2015-09-30"
+    ],
+    "calibration": [
+      "2015-10-01",
+      "2015-10-15"
+    ],
+    "decision": [
+      "2015-10-16",
+      "2015-10-31"
+    ],
+    "test": [
+      "2015-11-01",
+      "2015-12-31"
+    ]
+  },
+  "fit_options": {
+    "min_data_in_leaf": 90,
+    "learning_rate": 0.08,
+    "max_bin": 95,
+    "seed": 2015,
+    "deterministic": true,
+    "force_col_wise": true,
+    "num_threads": 2
+  },
+  "configurations": {
+    "lightgbm_shallow": {
+      "leaves": 9,
+      "rounds": 85
+    },
+    "lightgbm_regular": {
+      "leaves": 24,
+      "rounds": 145
+    }
+  }
+}

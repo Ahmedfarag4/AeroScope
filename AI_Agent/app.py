@@ -7,6 +7,7 @@ import streamlit as st
 from AI_Agent.agent import ARABIC, Agent, Answer, label
 from AI_Agent.config import ConfigurationError, load_settings
 from AI_Agent.database import Database
+from AI_Agent.ml.view import render_prediction, workspace
 from AI_Agent.provider import ChatProvider
 from AI_Agent.presentation import render_analysis
 
@@ -26,6 +27,7 @@ st.session_state.setdefault("history", [])
 with st.sidebar:
     st.subheader("AeroScope AI")
     st.caption("2015 US domestic flights")
+    page = st.radio("Workspace · مساحة العمل", ["Historical analytics", "Predictive Intelligence"])
     st.markdown("Choose **Light** or **Dark** from the app menu.")
     if st.button("New conversation", width="stretch"):
         st.session_state.history = []
@@ -55,6 +57,9 @@ st.html("""
 </section>
 """)
 
+if page == "Predictive Intelligence":
+    workspace()
+    st.stop()
 
 def render_turn(index, question, answer):
     with st.chat_message("user"):
@@ -64,6 +69,8 @@ def render_turn(index, question, answer):
             st.warning(answer.text)
         else:
             st.text(answer.text)
+        if answer.prediction:
+            render_prediction(answer.prediction, answer.language, f"chat_{index}")
         if answer.status == "ok" and answer.result and answer.result.rows:
             render_analysis(question, answer, index)
         if answer.result and answer.result.rows:
