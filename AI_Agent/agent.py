@@ -9,6 +9,7 @@ from .analytics import (
 )
 from .config import ConfigurationError, event, number
 from .database import DatabaseError, Result
+from .ml.chat import respond as respond_to_prediction, wants_prediction
 from .provider import ProviderError, ToolCallRejected
 
 ARABIC = re.compile(r"[\u0600-\u06ff]")
@@ -101,6 +102,10 @@ CANCELLATION_REASON = re.compile(
     r"|(?:reasons?|causes?) for (?:flight )?cancell?ations?)\b|أسباب الإلغاء|أسباب إلغاء الرحلات",
     re.IGNORECASE,
 )
+DELAY_REASON = re.compile(
+    r"\b(?:delay (?:reasons?|causes?)|(?:reasons?|causes?) (?:for|of) (?:arrival |flight )?delays?)\b"
+    r"|أسباب التأخر|أسباب تأخر الوصول|أسباب التأخير", re.I,
+)
 SCHEMA_REQUEST = re.compile(r"\b(?:schema|columns|column names|data types)\b|مخطط البيانات|أسماء الأعمدة", re.IGNORECASE)
 AIRLINE_CODES = {"AA", "AS", "B6", "DL", "EV", "F9", "HA", "MQ", "NK", "OO", "UA", "US", "VX", "WN"}
 AIRLINE_COMPARISON = re.compile(
@@ -164,6 +169,8 @@ def analytical_scope(question):
         return None
     if CANCELLATION_REASON.search(question):
         return "cancellation_reasons"
+    if DELAY_REASON.search(question):
+        return "delay_reasons"
     if (CANCELLATION_RATE_ANOMALY.search(question) and MONTHLY_CANCELLATION_RATE.search(question)
             and not ADDITIONAL_ANOMALY_SCOPE.search(question)):
         return "monthly_cancellation_anomaly"
@@ -198,15 +205,20 @@ def planning_tools(scope, advanced=False, statistics_report=None, geographic_dim
         properties["metrics"] = {"type": "array", "items": {"type": "string",
                                                                   "enum": sorted(set(METRIC_NAMES) | DELAY_STAT_METRICS)}}
         return [function("query_flights", TOOLS[0]["function"]["description"], properties, ["metrics"]), *TOOLS[1:]]
-    if scope == "cancellation_reasons":
+    if scope in REASONS:
         properties["report"] = {"type": "string", "enum": [scope]}
         properties["metrics"] = {"type": "array", "items": {
             "type": "string", "enum": list(REASONS[scope][2]),
         }}
         properties["group_by"] = {"type": "array", "items": {"type": "string", "enum": ["reason"]},
                                   "description": "Omit this field. The report already groups by reason."}
-        description = ("Aggregate cancellations by reason. Use cancelled for counts and reason_share_pct "
-                       "for shares. Use filters for any requested scope. This reports data values.")
+        if scope == "cancellation_reasons":
+            description = ("Aggregate cancellations by reason. Use cancelled for counts and reason_share_pct "
+                           "for shares. Use filters for any requested scope. This reports data values.")
+        else:
+            description = ("Aggregate reported delay causes. Use reported_minutes for total minutes, "
+                           "avg_reported_minutes for the mean per reported reason, and flights_with_reason for counts. "
+                           "Sort descending for a highest-first ranking. Preserve requested filters.")
         required = ["metrics"]
     elif scope == "route_count":
         properties["report"] = {"type": "string", "enum": ["performance"]}
@@ -249,11 +261,14 @@ def validate_tool_call(response, tools, scope, row_cap, airline_codes=(), statis
     if name != "query_flights":
         return name, plan, language, None
 
-    if scope == "cancellation_reasons":
+    if scope in REASONS:
         if plan.get("report", scope) != scope:
-            raise InvalidPlan("Expected a cancellation reason report")
+            raise InvalidPlan("Expected the requested reason report")
         plan["report"] = scope
-        if plan.get("group_by") in (["reason"], ["cancellation_reason"]):
+        grouping_aliases = (["reason"], ["cancellation_reason"]) if scope == "cancellation_reasons" else (
+            ["reason"], ["delay_reason"], ["delay_cause"],
+        )
+        if plan.get("group_by") in grouping_aliases:
             del plan["group_by"]
     elif scope == "route_count":
         if plan.get("report", "performance") != "performance":
@@ -313,6 +328,7 @@ class Answer:
     plan: dict | None = None
     query: Query | None = None
     result: Result | None = None
+    prediction: dict | None = None
 
 
 def unsupported_answer(language):
@@ -405,6 +421,9 @@ class Agent:
                           else "Enter a question between 1 and 2,000 characters.", language, "invalid")
         if LIVE_PERIOD.search(question) and not re.search(r"\b(?:2015|٢٠١٥)\b", question):
             return unsupported_answer(language)
+        if wants_prediction(question, history):
+            text, prediction = respond_to_prediction(question, language, history, self.provider)
+            return Answer(text, language, "prediction" if prediction else "clarify", prediction=prediction)
         advanced = bool(ADVANCED.search(question))
         messages = [{"role": "system", "content": SYSTEM + f" Maximum result rows: {self.row_cap}."
                      + (ADVANCED_GUIDANCE if advanced else "")}]
@@ -424,12 +443,13 @@ class Agent:
                     self.provider.complete(messages, tools), tools, scope, self.row_cap, codes,
                     statistics_report, geographic_dimension,
                 )
-            except INVALID_TOOL:
-                if scope is None and not advanced:
+            except INVALID_TOOL as error:
+                if scope is None and not advanced and not isinstance(error, (InvalidPlan, ToolCallRejected)):
                     raise
                 messages[0]["content"] += (
                     "\nYour tool call did not validate. Use the analytical tool as described, "
-                    "preserve requested filters, and omit unnecessary arguments."
+                    "preserve requested filters, use only the supported metric and grouping keys, "
+                    "sort only by a selected column, and omit unnecessary arguments."
                 )
                 name, plan, chosen_language, query = validate_tool_call(
                     self.provider.complete(messages, tools), tools, scope, self.row_cap, codes,

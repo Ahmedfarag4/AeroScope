@@ -1,0 +1,187 @@
+{
+  "protocol": "Frozen shipped models; October 1\u201315 calibration and October 16\u201331 development diagnostics; July 31 historical feature cutoff.",
+  "classification": {
+    "delay": {
+      "rows": 245406,
+      "raw": {
+        "brier": 0.11501433481943563,
+        "mean_probability": 0.19318649045439995,
+        "prevalence": 0.12708328664302826,
+        "quantile_bin_error": 0.06610320805706656
+      },
+      "locked": {
+        "brier": 0.1093412949200304,
+        "mean_probability": 0.12044913237801855,
+        "prevalence": 0.12708328664302826,
+        "quantile_bin_error": 0.009022893595633042
+      },
+      "average_precision": 0.17193584509274804
+    },
+    "cancellation": {
+      "rows": 247752,
+      "raw": {
+        "brier": 0.007271177809159017,
+        "mean_probability": 0.010506693310837494,
+        "prevalence": 0.007261293474584818,
+        "quantile_bin_error": 0.004129785902370789
+      },
+      "locked": {
+        "brier": 0.007221948483486046,
+        "mean_probability": 0.0026305704299255444,
+        "prevalence": 0.007261293474584818,
+        "quantile_bin_error": 0.004655225414955196
+      },
+      "average_precision": 0.011316098083108683,
+      "operating_points": {
+        "locked_review": {
+          "cutoff": 0.0074785042319414855,
+          "flagged": 12959,
+          "true_positives": 194,
+          "precision": 0.014970290917509068,
+          "recall": 0.10783768760422457,
+          "flagged_share": 0.05230633859666118
+        },
+        "locked_high": {
+          "cutoff": 0.009478504231941486,
+          "flagged": 7361,
+          "true_positives": 111,
+          "precision": 0.015079472897704116,
+          "recall": 0.06170094496942746,
+          "flagged_share": 0.029711162775678906
+        },
+        "fixed_1_percent": {
+          "cutoff": 0.01,
+          "flagged": 6193,
+          "true_positives": 88,
+          "precision": 0.014209591474245116,
+          "recall": 0.048916064480266815,
+          "flagged_share": 0.0249967709645129
+        },
+        "fixed_2_percent": {
+          "cutoff": 0.02,
+          "flagged": 461,
+          "true_positives": 10,
+          "precision": 0.021691973969631236,
+          "recall": 0.005558643690939411,
+          "flagged_share": 0.0018607316994413768
+        }
+      }
+    }
+  },
+  "duration": {
+    "locked": {
+      "rows": 245406,
+      "mae": 15.487363371411197,
+      "rmse": 34.89106479582871,
+      "r2": -0.008216087320764842,
+      "residual_quantiles": [
+        -19.938429158895694,
+        -1.8413705107657083,
+        47.09594526094685
+      ],
+      "residual_mean": 4.641167504257367
+    },
+    "early_october_mean_residual_shift_minutes": 3.1168955649268986,
+    "mean_shift": {
+      "rows": 245406,
+      "mae": 16.13555494514532,
+      "rmse": 34.614583223392614,
+      "r2": 0.007699089339617937,
+      "residual_quantiles": [
+        -23.05532472382259,
+        -4.958266075692607,
+        43.97904969601995
+      ],
+      "residual_mean": 1.524271939330468
+    },
+    "dummy_median": {
+      "rows": 245406,
+      "mae": 15.71238274532815,
+      "rmse": 34.96837145118132,
+      "r2": -0.012688760208716232,
+      "residual_quantiles": [
+        -21.0,
+        -3.0,
+        47.0
+      ],
+      "residual_mean": 3.914236000749778
+    },
+    "locked_interval": {
+      "coverage": 0.9015427495660253,
+      "below": 0.04351564346429997,
+      "above": 0.05494160696967474,
+      "mean_width_minutes": 63.85642128971983
+    },
+    "symmetric_absolute_residual_interval": {
+      "coverage": 0.8974678695712411,
+      "below": 0.013275959023006772,
+      "above": 0.0892561714057521,
+      "mean_width_minutes": 53.982613925932355
+    },
+    "departure_band_residual_interval": {
+      "coverage": 0.901379754366234,
+      "below": 0.04273326650530142,
+      "above": 0.055886979128464666,
+      "mean_width_minutes": 63.61143714248135
+    }
+  },
+  "frozen_historical_features": {
+    "cancellation": {
+      "airline": 0.014638244065270286,
+      "origin": 0.014817684415154153,
+      "route": 0.01573733063207186,
+      "equal_weight_airline_origin_route": 0.018432389781082584
+    },
+    "duration": {
+      "airline": {
+        "rows": 245406,
+        "mae": 19.879119932818796,
+        "rmse": 35.27047874471692,
+        "r2": -0.030262483343092006,
+        "residual_quantiles": [
+          -31.680480072463766,
+          -12.526075927640823,
+          36.6811355322303
+        ],
+        "residual_mean": -6.214638465828968
+      },
+      "origin": {
+        "rows": 245406,
+        "mae": 19.86426064670328,
+        "rmse": 35.28203305149344,
+        "r2": -0.030937604239418715,
+        "residual_quantiles": [
+          -31.52840042492733,
+          -12.570315323455006,
+          37.10363759667552
+        ],
+        "residual_mean": -6.128000922151767
+      },
+      "route": {
+        "rows": 245406,
+        "mae": 19.870368524445812,
+        "rmse": 35.26265132028939,
+        "r2": -0.029805250712398923,
+        "residual_quantiles": [
+          -31.62137957063837,
+          -12.516332752613241,
+          36.778815456087294
+        ],
+        "residual_mean": -6.167249118229022
+      },
+      "constant_mean": {
+        "rows": 245406,
+        "mae": 19.860779991672818,
+        "rmse": 35.27955427827757,
+        "r2": -0.030792750299243332,
+        "residual_quantiles": [
+          -31.011874198913574,
+          -13.011874198913574,
+          36.988125801086426
+        ],
+        "residual_mean": -6.097638198163796
+      }
+    }
+  },
+  "seconds": 49.56
+}

@@ -72,6 +72,24 @@ Open the local URL Streamlit prints, normally `http://127.0.0.1:8501`. The app m
 - **Downloads** provides UTF-8 CSV and formatted Excel. **Prepare report and chart** generates a branded English or Arabic PDF and a PNG of the selected plot. The PDF includes the generated date, returned table, selected findings, methods, and recommendations. The output covers the returned rows, so use the truncation notice when interpreting the report.
 - Dependencies are installed from `requirements.txt`. Plotly handles interactive charts, Kaleido renders chart images using a compatible local Chromium browser, XlsxWriter writes tables, and ReportLab shapes Arabic text with `arabic-reshaper` and `python-bidi`. Windows detects installed Chrome and Edge. Elsewhere set `BROWSER_PATH` if Kaleido cannot locate Chrome. The PDF uses a local Arabic-capable font, with `AEROSCOPE_REPORT_FONT` available for a custom TrueType font. [Plotly image export setup](https://plotly.com/python/static-image-export/)
 
+## Phase 3 Predictive Intelligence
+
+The predictive workspace uses three experimental local models to estimate schedule-only 2015 arrival delay risk, cancellation risk, and signed conditional arrival delay. It is for historical exploration only. The interface displays the measured cancellation review precision and duration interval coverage alongside the estimates. [Model card and leakage controls](ml/MODEL_CARD.md) · [Evaluation metrics](ml/evaluation_2015.json)
+
+Prepare the local bundle once from the repository root. The same dedicated SQL reader is required for extraction. The app uses the trained bundle for subsequent form submissions without requesting SQL or calling a provider.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r AI_Agent/requirements.txt
+.\.venv\Scripts\python.exe -m AI_Agent.ml.dataset
+.\.venv\Scripts\python.exe -m AI_Agent.ml.train
+```
+
+Keep `.aeroscope-ml/` local. The extraction resumes at completed month boundaries and refuses to replace an existing completed snapshot. Training also refuses to overwrite an existing model bundle. To recreate it with new dependencies or source data, archive the relevant local folder first. The trained artifacts and cached flight rows are Git-ignored.
+
+Launch Streamlit and select **Predictive Intelligence** in the sidebar. Choose an airline, origin, destination, a 2015 date, and the scheduled local departure time. To use historical chat instead, include the same fields explicitly. For example, “Predict historical delay risk for AA from ATL to LAX on 2015-11-12 at 08:30.” Chat can compare up to three scenarios, show the selected models' evaluation, and explain the preceding estimate. It asks for missing inputs.
+
+The chat provider parses a request into validated schedule fields. Local code computes the probabilities, signed minutes, intervals and explanations. Delay estimates apply only to eligible completed flights and cancellation estimates apply to scheduled flights. The schedule-only models are exploratory and the single historical year limits transfer to different conditions.
+
 ## Test
 
 ```powershell
@@ -81,6 +99,8 @@ $env:AEROSCOPE_LIVE_DB_TEST = 'reader'
 $env:AEROSCOPE_LIVE_MODEL_TEST = '1'
 .\.venv\Scripts\python.exe -m unittest AI_Agent.tests.test_live.LiveProviderTests -v
 .\.venv\Scripts\python.exe -m unittest AI_Agent.tests.test_phase2_live -v
+.\.venv\Scripts\python.exe -m unittest AI_Agent.tests.test_phase3 -v
+.\.venv\Scripts\python.exe -m unittest AI_Agent.tests.test_phase3_live -v
 ```
 
 The shared [question set](tests/questions.py) links each benchmark to a plan and the historical TSV values. The live database suite uses controlled model responses and runs an English-to-Arabic Streamlit interaction against SQL Server. When testing through an administrator on a Windows-authentication-only instance, `AEROSCOPE_LIVE_DB_TEST=impersonate` creates and uses a database-only test principal. Use `reader` to verify standalone SQL authentication. With `impersonate`, the live-provider suite can verify model behavior and SQL results through the database-only test principal while the standalone login is pending. The live provider requires its own key in both modes. The live-provider suite covers the historical benchmark, a bilingual Streamlit follow-up, unsafe and out-of-period requests, and an ambiguous KPI. Set `AEROSCOPE_LIVE_MODEL_INTERVAL` to a delay in seconds between requests if the provider's free quota requires pacing.
@@ -93,4 +113,4 @@ The shared [question set](tests/questions.py) links each benchmark to a plan and
 - The original Power BI file and report artifacts remain the sources for report visuals. The Phase 1 SQL tables provide the analytical subset needed for the shipped SQL and chat.
 - Conversation state lasts for the active Streamlit session.
 
-See the [Phase 1 verification report](VERIFICATION.md) and [Phase 2 verification report](VERIFICATION_PHASE2.md) for the test results and limitations.
+See the [Phase 1 verification report](VERIFICATION.md), [Phase 2 verification report](VERIFICATION_PHASE2.md), and [Phase 3 verification report](VERIFICATION_PHASE3.md) for results and limitations.
