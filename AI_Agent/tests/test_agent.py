@@ -191,6 +191,61 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.provider.complete.call_count, 2)
         self.database.execute.assert_not_called()
 
+    def test_explicit_airline_comparison_repairs_iata_grouping_and_keeps_scope(self):
+        self.provider.complete.side_effect = [
+            reply("query_flights", metrics=["on_time_arrival_pct"], filters={"airline": ["WN"]}),
+            reply("query_flights", metrics=["on_time_arrival_pct"], group_by=["airline_name"],
+                  sort="airline_name", filters={"month": [2]}),
+        ]
+        answer = self.agent.ask("Compare UA vs. WN by on-time arrival rate in February.")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(answer.plan["group_by"], ["airline"])
+        self.assertEqual(answer.plan["sort"], "airline")
+        self.assertEqual(answer.query.params, ("UA", "WN", 2))
+        self.database.execute.assert_called_once()
+
+    def test_monthly_cancellation_anomalies_keep_only_the_requested_rate(self):
+        self.provider.complete.return_value = reply(
+            "query_flights", metrics=["flights", "cancelled", "cancellation_pct"], group_by=["month"],
+            sort="cancelled", direction="desc", filters={"airline": ["WN"]},
+        )
+        answer = self.agent.ask("Find outliers in monthly cancellation rates for WN.")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(answer.plan["metrics"], ["cancellation_pct"])
+        self.assertEqual(answer.query.params, ("WN",))
+        self.assertNotIn("sort", answer.plan)
+        self.assertIn("ORDER BY [month] ASC", answer.query.sql)
+
+    def test_monthly_anomaly_keeps_counts_when_explicitly_requested(self):
+        metrics = ["flights", "cancelled", "cancellation_pct"]
+        self.provider.complete.return_value = reply("query_flights", metrics=metrics, group_by=["month"])
+        answer = self.agent.ask("Find anomalies in monthly cancellation rates and flight counts.")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(answer.plan["metrics"], metrics)
+        self.provider.complete.return_value = reply(
+            "query_flights", metrics=["cancellation_pct"], group_by=["month", "airline"],
+        )
+        comparison = self.agent.ask("Find anomalies in monthly cancellation rates by airline.")
+        self.assertEqual(comparison.status, "ok", comparison.text)
+        self.assertEqual(comparison.plan["group_by"], ["month", "airline"])
+
+    def test_delay_statistics_has_a_narrow_tool_and_canonical_report(self):
+        self.provider.complete.return_value = reply("query_flights", metrics=["delay_p95_minutes"],
+                                                    filters={"airline": ["AA"]})
+        answer = self.agent.ask("Show the 95th percentile of arrival delay minutes for AA.")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(answer.plan["report"], "arrival_delay_statistics")
+        self.assertEqual(answer.query.params, ("AA",))
+        properties = self.provider.complete.call_args.args[1][0]["function"]["parameters"]["properties"]
+        self.assertNotIn("group_by", properties)
+
+    def test_arabic_airport_map_keeps_optional_direction_and_filters(self):
+        self.provider.complete.return_value = reply("query_flights", metrics=["flights"], filters={"origin": ["JFK"]})
+        answer = self.agent.ask("اعرض خريطة لعدد الرحلات حسب مطار المغادرة JFK")
+        self.assertEqual(answer.status, "ok", answer.text)
+        self.assertEqual(answer.plan["group_by"], ["origin"])
+        self.assertEqual(answer.query.params, ("JFK",))
+
     def test_schema_discovery(self):
         self.provider.complete.return_value = reply("discover_schema")
         self.database.discover.return_value = {"bi.vw_PowerBI_Flights": {"FLIGHT_DATE": "date"}}

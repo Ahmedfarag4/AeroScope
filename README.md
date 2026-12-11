@@ -92,6 +92,8 @@ The provider receives the question and recent conversation context. AeroScope va
 
 AeroScope AI is a local Streamlit app for asking questions about 2015 US domestic flights in English or Arabic. Ask for executive KPIs, airline and airport comparisons, monthly trends, route rankings, or cancellation and delay reasons. Follow-up questions reuse the recent conversation. Each analytical answer includes its result table and inspectable SQL.
 
+Phase 2 adds interactive Plotly charts, exact delay percentiles, correlation and anomaly detection, and historical decision support. Download verified results as CSV or Excel, save the selected chart as a PNG, or generate an English or Arabic PDF report. [Phase 2 usage and methods](AI_Agent/README.md#phase-2-analysis-and-exports)
+
 ### Limitations
 
 - The dataset covers 2015 US domestic flights. Airport ID 15497 uses a provisional historical mapping.
@@ -103,6 +105,10 @@ AeroScope AI is a local Streamlit app for asking questions about 2015 US domesti
 ![Dark-theme executive overview showing 5,819,079 flights, an 18.61% arrival delay rate, and a 1.54% cancellation rate](AI_Agent/screenshots/executive-overview.jpg)
 
 ![Light-theme Arabic airline comparison showing the on-time arrival rates for Delta and American Airlines](AI_Agent/screenshots/arabic-airline-comparison.jpg)
+
+![Dark-mode Phase 2 chart of monthly flight volume](AI_Agent/screenshots/phase2-monthly-trend.jpg)
+
+![Light-mode Phase 2 Arabic heatmap comparing monthly flight counts for American Airlines and Delta](AI_Agent/screenshots/phase2-arabic-heatmap.jpg)
 
 ## Technologies Used
 
@@ -141,3 +147,5 @@ Open the app at [http://127.0.0.1:8501](http://127.0.0.1:8501).
 ## Testing and Validation
 
 The Phase 1 SQL Server import reproduced the historical flight total, arrival delay rate, and cancellation rate reported above. The final Phase 1 reliability run matched **33 of 33 live questions** through the dedicated read-only account. The verification report includes timings, SQL permission checks, and bilingual and multi-turn results. [Verification report](AI_Agent/VERIFICATION.md) · [Test commands](AI_Agent/README.md#test)
+
+Phase 2 adds chart, statistics, report and export regressions, with separate live provider checks. [Phase 2 verification report](AI_Agent/VERIFICATION_PHASE2.md)

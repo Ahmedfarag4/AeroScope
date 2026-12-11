@@ -8,6 +8,7 @@ from AI_Agent.agent import ARABIC, Agent, Answer, label
 from AI_Agent.config import ConfigurationError, load_settings
 from AI_Agent.database import Database
 from AI_Agent.provider import ChatProvider
+from AI_Agent.presentation import render_analysis
 
 st.set_page_config(page_title="AeroScope AI | Aviation Intelligence Agent",
                    page_icon="✈", layout="centered")
@@ -28,6 +29,7 @@ with st.sidebar:
     st.markdown("Choose **Light** or **Dark** from the app menu.")
     if st.button("New conversation", width="stretch"):
         st.session_state.history = []
+        st.session_state.pop("report_download", None)
         st.rerun()
 
 st.html("""
@@ -54,7 +56,7 @@ st.html("""
 """)
 
 
-def render_turn(question, answer):
+def render_turn(index, question, answer):
     with st.chat_message("user"):
         st.text(question)
     with st.chat_message("assistant", avatar="✈"):
@@ -62,6 +64,8 @@ def render_turn(question, answer):
             st.warning(answer.text)
         else:
             st.text(answer.text)
+        if answer.status == "ok" and answer.result and answer.result.rows:
+            render_analysis(question, answer, index)
         if answer.result and answer.result.rows:
             frame = pd.DataFrame(
                 [[float(item) if isinstance(item, Decimal) else item for item in row]
@@ -88,11 +92,12 @@ if not st.session_state.history:
         if st.button(title, key=f"question_{i}", width="stretch", help=question):
             suggested = question
 
-for question, answer in st.session_state.history:
-    render_turn(question, answer)
+for index, (question, answer) in enumerate(st.session_state.history):
+    render_turn(index, question, answer)
 
 entered = st.chat_input("Ask about flight performance · اسأل عن أداء الرحلات", max_chars=2000)
-if question := entered or suggested:
+followup = st.session_state.pop("followup_question", None)
+if question := entered or suggested or followup:
     with st.spinner("Checking flight data…"):
         try:
             answer = Agent(ChatProvider(), Database()).ask(question, st.session_state.history)

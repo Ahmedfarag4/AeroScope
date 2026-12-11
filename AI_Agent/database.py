@@ -1,6 +1,7 @@
 from contextlib import closing
 from dataclasses import dataclass
 import logging
+import re
 from time import monotonic
 
 import pyodbc
@@ -82,3 +83,17 @@ class Database:
     def execute(self, query: Query):
         columns, rows, sql = self._read(query.sql, query.params, query.limit + 1)
         return Result(columns, rows[:query.limit], len(rows) > query.limit, sql)
+
+    def airport_coordinates(self, codes):
+        codes = tuple(dict.fromkeys(code for code in codes if isinstance(code, str)
+                                   and re.fullmatch(r"[A-Z0-9]{3,6}", code)))
+        if not codes or len(codes) > 100:
+            return {}
+        placeholders = ", ".join("?" for _ in codes)
+        _, rows, _ = self._read(
+            f"SELECT IATA_CODE, LATITUDE, LONGITUDE FROM {AIRPORTS} "
+            f"WHERE IATA_CODE IN ({placeholders}) AND LATITUDE BETWEEN -90 AND 90 "
+            "AND LONGITUDE BETWEEN -180 AND 180 AND (LATITUDE <> 0 OR LONGITUDE <> 0)",
+            codes, len(codes),
+        )
+        return {code: (float(lat), float(lon)) for code, lat, lon in rows}

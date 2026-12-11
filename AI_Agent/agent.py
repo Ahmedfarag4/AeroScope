@@ -4,7 +4,9 @@ import json
 import logging
 import re
 
-from .analytics import D_LAYOUT, METRICS, MOM, REASONS, InvalidPlan, Query, compile_query
+from .analytics import (
+    DELAY_BINS, DELAY_STATS, DELAY_STAT_METRICS, D_LAYOUT, METRICS, MOM, REASONS, InvalidPlan, Query, compile_query,
+)
 from .config import ConfigurationError, event, number
 from .database import DatabaseError, Result
 from .provider import ProviderError, ToolCallRejected
@@ -68,7 +70,7 @@ TOOLS = [
         "report": {"type": "string", "enum": ["performance", *REASONS],
                    "description": "Defaults to performance. Set explicitly for reason reports."},
         "metrics": {"type": "array", "items": {"type": "string", "enum": METRIC_NAMES}},
-        "group_by": {"type": "array", "items": {"type": "string", "enum": list(D_LAYOUT)}},
+        "group_by": {"type": "array", "items": {"type": "string", "enum": [name for name in D_LAYOUT if name not in DELAY_BINS]}},
         "filters": {"type": "object", "additionalProperties": False, "properties": {
             **{key: {"type": "array", "items": {"type": "string"}}
                for key in ("airline", "origin", "destination", "route", "origin_state", "destination_state")},
@@ -100,6 +102,61 @@ CANCELLATION_REASON = re.compile(
     re.IGNORECASE,
 )
 SCHEMA_REQUEST = re.compile(r"\b(?:schema|columns|column names|data types)\b|مخطط البيانات|أسماء الأعمدة", re.IGNORECASE)
+AIRLINE_CODES = {"AA", "AS", "B6", "DL", "EV", "F9", "HA", "MQ", "NK", "OO", "UA", "US", "VX", "WN"}
+AIRLINE_COMPARISON = re.compile(
+    r"\b(?:(?i:compare)(?:\s+airlines?)?\s+|قارن\s+)"
+    r"([A-Z0-9]{2})\s*(?:(?i:\band\b|\bversus\b|\bvs\b\.?)|و)\s*([A-Z0-9]{2})\b"
+)
+ADVANCED = re.compile(r"\b(?:correlation|correlate|scatter|heat\s?map|histogram|distribution|anomal(?:y|ies)|outliers?|percentiles?|"
+                      r"p(?:10|25|50|75|90|95|99)|median|variability|standard deviation|descriptive statistics|"
+                      r"significan(?:t|ce)|box\s?plot|map|trend)\b"
+                      r"|الارتباط|توزيع|مدرج تكراري|خريطة|مخطط صندوقي|قيم شاذة|الاتجاه|المئين|الانحراف المعياري", re.I)
+ADVANCED_GUIDANCE = (
+    " For correlation return the two requested metrics and the requested observational grouping (e.g. month); "
+    "clarify the grouping if ambiguous. For anomalies, trends, or percentiles of grouped metrics, return all "
+    "requested observations without an unnecessary TOP limit. For a histogram or distribution of individual "
+    "arrival or departure delay minutes, return flights grouped by arrival_delay_bin or departure_delay_bin only. "
+    "The bins are signed 15-minute intervals of eligible flights. For airport maps group by origin or destination "
+    "as requested. For heatmaps use two requested dimensions and the requested metric. "
+    "For exact percentiles, spread or descriptive statistics of individual signed delay minutes, use "
+    "arrival_delay_statistics or departure_delay_statistics and the requested delay statistics, without group_by. "
+    "Use delay_p50_minutes for the median and delay_stddev_minutes for sample standard deviation. "
+    "For a percentile across grouped KPI values, return the requested metric and grouping instead. "
+    "For statistical comparison of two groups' rates include the rate, its corresponding event count, "
+    "and its denominator (e.g. arrival_delay_pct, delayed_arrivals, and arrival_eligible)."
+)
+AIRPORT_MAP = re.compile(r"\bmap\b|خريطة(?!\s+حرارية)", re.I)
+DELAY_SAMPLE_REQUEST = re.compile(r"\b(?:percentile|standard deviation|median|p(?:10|25|50|75|90|95|99))\b|المئين|الوسيط|الانحراف المعياري", re.I)
+GROUP_SAMPLE = re.compile(r"\b(?:by|each|across|per)\s+(?:months?|airlines?|airports?|routes?|groups?)\b|حسب|لكل", re.I)
+CANCELLATION_RATE_ANOMALY = re.compile(r"\b(?:anomal(?:y|ies)|outliers?)\b|قيم شاذة", re.I)
+MONTHLY_CANCELLATION_RATE = re.compile(
+    r"\bmonthly\s+cancell?ation\s+rates?\b|نسب(?:ة)? الإلغاء الشهرية", re.I
+)
+ADDITIONAL_ANOMALY_SCOPE = re.compile(
+    r"\b(?:and|with|versus|compare|counts?|volume|alongside|delay|diversion)\b"
+    r"|\b(?:by|per|for each|across)\s+(?:airlines?|carriers?|airports?|routes?|states?|destinations?|origins?)\b"
+    r"|\sو|أعداد|عدد|حجم|حسب|لكل", re.I
+)
+
+
+def advanced_report(question):
+    if GROUP_SAMPLE.search(question) or not DELAY_SAMPLE_REQUEST.search(question):
+        return None
+    arrival = bool(re.search(r"\barrival delay minutes\b|دقائق تأخر الوصول", question, re.I))
+    departure = bool(re.search(r"\bdeparture delay minutes\b|دقائق تأخر المغادرة", question, re.I))
+    if arrival != departure:
+        return "arrival_delay_statistics" if arrival else "departure_delay_statistics"
+    return None
+
+
+def map_dimension(question):
+    if not AIRPORT_MAP.search(question):
+        return None
+    origin = bool(re.search(r"\borigin airport\b|مطار المغادرة", question, re.I))
+    destination = bool(re.search(r"\bdestination airport\b|مطار الوصول", question, re.I))
+    if origin != destination:
+        return "origin" if origin else "destination"
+    return None
 
 
 def analytical_scope(question):
@@ -107,15 +164,40 @@ def analytical_scope(question):
         return None
     if CANCELLATION_REASON.search(question):
         return "cancellation_reasons"
+    if (CANCELLATION_RATE_ANOMALY.search(question) and MONTHLY_CANCELLATION_RATE.search(question)
+            and not ADDITIONAL_ANOMALY_SCOPE.search(question)):
+        return "monthly_cancellation_anomaly"
     if ROUTE_COUNT.search(question):
         return "route_count"
+    match = AIRLINE_COMPARISON.search(question)
+    if match and len(set(match.groups()) & AIRLINE_CODES) == 2:
+        return "airline_comparison"
     return None
 
 
-def planning_tools(scope):
-    if scope is None:
+def planning_tools(scope, advanced=False, statistics_report=None, geographic_dimension=None):
+    if scope is None and not advanced:
         return TOOLS
     properties = TOOLS[0]["function"]["parameters"]["properties"].copy()
+    if scope is None:
+        if statistics_report:
+            properties["report"] = {"type": "string", "enum": [statistics_report]}
+            properties["metrics"] = {"type": "array", "items": {"type": "string", "enum": sorted(DELAY_STAT_METRICS)}}
+            properties.pop("group_by")
+            description = ("Return the exact requested statistics of eligible signed delay minutes. "
+                           "Use delay_sample for sample size and preserve any requested time or airline filters.")
+            return [function("query_flights", description, properties, ["metrics"]), *TOOLS[2:]]
+        if geographic_dimension:
+            properties["report"] = {"type": "string", "enum": ["performance"]}
+            properties["group_by"] = {"type": "array", "items": {"type": "string", "enum": [geographic_dimension]}}
+            description = (f"Aggregate the requested measure by the {geographic_dimension} airport code. "
+                           f"Put any specified IATA codes in the {geographic_dimension} filter as separate strings.")
+            return [function("query_flights", description, properties, ["metrics"]), *TOOLS[2:]]
+        properties["group_by"] = {"type": "array", "items": {"type": "string", "enum": list(D_LAYOUT)}}
+        properties["report"] = {"type": "string", "enum": ["performance", *REASONS, *DELAY_STATS]}
+        properties["metrics"] = {"type": "array", "items": {"type": "string",
+                                                                  "enum": sorted(set(METRIC_NAMES) | DELAY_STAT_METRICS)}}
+        return [function("query_flights", TOOLS[0]["function"]["description"], properties, ["metrics"]), *TOOLS[1:]]
     if scope == "cancellation_reasons":
         properties["report"] = {"type": "string", "enum": [scope]}
         properties["metrics"] = {"type": "array", "items": {
@@ -126,18 +208,31 @@ def planning_tools(scope):
         description = ("Aggregate cancellations by reason. Use cancelled for counts and reason_share_pct "
                        "for shares. Use filters for any requested scope. This reports data values.")
         required = ["metrics"]
-    else:
+    elif scope == "route_count":
         properties["report"] = {"type": "string", "enum": ["performance"]}
         description = ("Count distinct directional routes using the routes metric. Leave group_by empty "
                        "for a total. Use grouping only for a requested breakdown and preserve scope filters.")
         required = []
+    elif scope == "monthly_cancellation_anomaly":
+        properties["report"] = {"type": "string", "enum": ["performance"]}
+        properties["metrics"] = {"type": "array", "items": {"type": "string", "enum": ["cancellation_pct"]}}
+        properties["group_by"] = {"type": "array", "items": {"type": "string", "enum": ["month"]}}
+        description = ("Return the monthly cancellation rate, with all months in the requested scope. "
+                       "Preserve any filters stated in the question.")
+        required = ["metrics"]
+    else:
+        properties["report"] = {"type": "string", "enum": ["performance"]}
+        properties["metrics"] = {"type": "array", "items": {"type": "string", "enum": sorted(METRICS)}}
+        description = ("Compare the requested airlines using their IATA codes and the metric named in the question. "
+                       "Use airline for the grouping and preserve any other requested grouping or scope filters.")
+        required = ["metrics"]
     return [function("query_flights", description, properties, required), *TOOLS[2:]]
 
 
-def validate_tool_call(response, tools, scope, row_cap):
+def validate_tool_call(response, tools, scope, row_cap, airline_codes=(), statistics_report=None, geographic_dimension=None):
     calls = response.get("tool_calls") if isinstance(response, dict) else None
     if not isinstance(calls, list) or len(calls) != 1:
-        if scope:
+        if scope or statistics_report or geographic_dimension:
             raise InvalidPlan("Expected one analytical tool call")
         return "clarify", {"topic": "general"}, None, None
 
@@ -158,7 +253,7 @@ def validate_tool_call(response, tools, scope, row_cap):
         if plan.get("report", scope) != scope:
             raise InvalidPlan("Expected a cancellation reason report")
         plan["report"] = scope
-        if plan.get("group_by") == ["reason"]:
+        if plan.get("group_by") in (["reason"], ["cancellation_reason"]):
             del plan["group_by"]
     elif scope == "route_count":
         if plan.get("report", "performance") != "performance":
@@ -172,6 +267,38 @@ def validate_tool_call(response, tools, scope, row_cap):
             del plan["group_by"]
             if plan.get("sort") in dimensions:
                 del plan["sort"]
+    elif scope == "monthly_cancellation_anomaly":
+        metrics = plan.get("metrics")
+        if (not isinstance(metrics, list) or "cancellation_pct" not in metrics
+                or any(metric not in ("cancellation_pct", "flights", "cancelled") for metric in metrics)):
+            raise InvalidPlan("Expected the monthly cancellation rate")
+        if plan.get("report", "performance") != "performance" or plan.setdefault("group_by", ["month"]) != ["month"]:
+            raise InvalidPlan("Expected one cancellation rate per month")
+        plan["metrics"] = ["cancellation_pct"]
+        if plan.get("sort") in ("flights", "cancelled"):
+            plan.pop("sort")
+            plan.pop("direction", None)
+    elif scope == "airline_comparison":
+        filters = plan.setdefault("filters", {})
+        if not isinstance(filters, dict):
+            raise InvalidPlan("Expected airline comparison filters")
+        filters.setdefault("airline", list(airline_codes))
+        if not isinstance(filters["airline"], list) or sorted(filters["airline"]) != sorted(airline_codes):
+            raise InvalidPlan("Expected the paired airline codes")
+        dimensions = plan.setdefault("group_by", ["airline"])
+        if dimensions == ["airline_name"]:
+            plan["group_by"] = ["airline"]
+            if plan.get("sort") == "airline_name":
+                plan["sort"] = "airline"
+        elif not isinstance(dimensions, list) or "airline" not in dimensions:
+            raise InvalidPlan("Expected an airline grouping")
+    elif statistics_report:
+        if plan.get("report", statistics_report) != statistics_report:
+            raise InvalidPlan("Expected the requested delay statistics report")
+        plan["report"] = statistics_report
+    elif geographic_dimension:
+        if plan.setdefault("group_by", [geographic_dimension]) != [geographic_dimension]:
+            raise InvalidPlan("Expected a single airport direction for the map")
     return name, plan, language, compile_query(plan, row_cap)
 
 
@@ -234,6 +361,12 @@ ARABIC_LABELS = {
     "mom_arrival_delay_pp": "تغير نسبة تأخر الوصول شهرياً (نقطة مئوية)",
     "mom_flights_pct": "التغير الشهري في عدد الرحلات (%)",
     "View": "طريقة العرض", "Column": "العمود", "SQL type": "نوع بيانات SQL",
+    "arrival_delay_bin": "بداية فئة تأخر الوصول (دقيقة)",
+    "departure_delay_bin": "بداية فئة تأخر المغادرة (دقيقة)",
+    "delay_sample": "عدد الرحلات المقاسة",
+    "delay_min_minutes": "أدنى تأخر (دقيقة)", "delay_max_minutes": "أقصى تأخر (دقيقة)",
+    "delay_mean_minutes": "متوسط التأخر (دقيقة)", "delay_stddev_minutes": "الانحراف المعياري للتأخر (دقيقة)",
+    **{f"delay_p{percentile}_minutes": f"المئين {percentile} للتأخر (دقيقة)" for percentile in (10, 25, 50, 75, 90, 95, 99)},
 }
 
 
@@ -272,7 +405,9 @@ class Agent:
                           else "Enter a question between 1 and 2,000 characters.", language, "invalid")
         if LIVE_PERIOD.search(question) and not re.search(r"\b(?:2015|٢٠١٥)\b", question):
             return unsupported_answer(language)
-        messages = [{"role": "system", "content": SYSTEM + f" Maximum result rows: {self.row_cap}."}]
+        advanced = bool(ADVANCED.search(question))
+        messages = [{"role": "system", "content": SYSTEM + f" Maximum result rows: {self.row_cap}."
+                     + (ADVANCED_GUIDANCE if advanced else "")}]
         for old_question, answer in history[-6:]:
             messages.append({"role": "user", "content": old_question})
             context = json.dumps({"previous_validated_plan": answer.plan}) if answer.plan else answer.text
@@ -280,20 +415,25 @@ class Agent:
         messages.append({"role": "user", "content": question})
         try:
             scope = analytical_scope(question)
-            tools = planning_tools(scope)
+            statistics_report = advanced_report(question) if scope is None and advanced else None
+            geographic_dimension = map_dimension(question) if scope is None and advanced and not statistics_report else None
+            tools = planning_tools(scope, advanced, statistics_report, geographic_dimension)
+            codes = AIRLINE_COMPARISON.search(question).groups() if scope == "airline_comparison" else ()
             try:
                 name, plan, chosen_language, query = validate_tool_call(
-                    self.provider.complete(messages, tools), tools, scope, self.row_cap,
+                    self.provider.complete(messages, tools), tools, scope, self.row_cap, codes,
+                    statistics_report, geographic_dimension,
                 )
             except INVALID_TOOL:
-                if scope is None:
+                if scope is None and not advanced:
                     raise
                 messages[0]["content"] += (
                     "\nYour tool call did not validate. Use the analytical tool as described, "
                     "preserve requested filters, and omit unnecessary arguments."
                 )
                 name, plan, chosen_language, query = validate_tool_call(
-                    self.provider.complete(messages, tools), tools, scope, self.row_cap,
+                    self.provider.complete(messages, tools), tools, scope, self.row_cap, codes,
+                    statistics_report, geographic_dimension,
                 )
             language = language if language == "ar" else chosen_language or language
             ar = language == "ar"
